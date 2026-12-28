@@ -1,69 +1,159 @@
-# SENZO AI — Phase 3 (Desktop + Voice + Screen)
+# SENZO
 
-Premium Jarvis-style command center + FastAPI backend. Local only (`127.0.0.1`), GitHub par kuch publish nahi hua.
+**SENZO** is a premium, voice-enabled, hardware-aware autonomous AI desktop assistant and multi-agent command center. It combines a futuristic Jarvis-style interface with a local Python backend, universal AI provider support, permission-gated computer control, and a complete audit trail.
 
-## Chalana (Windows / Linux / Mac)
+> SENZO runs locally first. Your API keys, memory, tasks, and audit logs stay on your machine.
+
+## Highlights
+
+- **Jarvis-style Command Center** — animated neural orb, live waveform, glassmorphism panels, charcoal and luminous cyan design
+- **Universal AI providers** — Ollama and LM Studio (Free Local), Groq, Gemini, and OpenRouter (Free Quota), OpenAI, Anthropic Claude, and xAI Grok (Paid)
+- **Automatic fallback chain** — if the primary provider fails, SENZO moves to the next configured provider
+- **Hardware-aware adaptive engine** — detects RAM, CPU, and NVIDIA GPU/VRAM, then selects a high, medium, or low resource mode
+- **Four-agent monitor** — Architect, UI/UX Designer, Lead Developer, and QA Engineer pipeline states
+- **Voice interface** — speech-to-text, text-to-speech, and a wake-word button in Chrome or Edge
+- **Four languages** — English, Urdu (RTL), Hindi, and Hinglish (Roman Urdu)
+- **First-run setup wizard** — choose language, provider, and API key, test the connection, then start
+- **Permission gate** — file, terminal, app-launch, screen, and computer-control actions require explicit approval
+- **Computer control** — mouse, keyboard, scrolling, and window actions with dry-run simulation when real control is unavailable
+- **Screen awareness** — disabled by default, local-only capture after permission, recorded in the audit log
+- **Emergency stop** — instantly stops execution, with resume when you are ready
+- **SQLite audit log and task history** — approvals, executions, chats, and control actions are recorded locally
+
+## Quick Start
+
+Requirements: Python 3.10 or newer.
+
 ```bash
 cd senzo-ai
 python -m venv .venv
-# Windows: .venv\Scripts\activate   |   Linux/Mac: source .venv/bin/activate
+```
+
+Activate the virtual environment:
+
+```bash
+# Windows
+.venv\Scripts\activate
+
+# Linux / macOS
+source .venv/bin/activate
+```
+
+Install dependencies and start SENZO:
+
+```bash
 pip install -r requirements.txt
 python run.py
 ```
-Browser mein kholo: **http://127.0.0.1:8765**
 
-## API key kahan daalein
-Do tareeqay: (1) UI ke Providers panel mein key daal kar Save, ya (2) `.env.example` ko `.env` bana kar key likho.
-Labels saaf hain: **Free Local** (Ollama/LM Studio, key nahi), **Free Quota** (Groq/Gemini/OpenRouter, limit hoti hai), **Paid** (OpenAI/Claude/Grok).
-Koi key na ho to SENZO **MOCK / DEMO MODE** mein jawab dega aur screen par saaf likha aayega — jhoota AI nahi banega.
-Fallback chain: pehla provider fail ho to khud aglay par shift (`SENZO_FALLBACK` in `.env`).
+Open your browser at:
 
-## Kya kaam karta hai (tested)
-- Hardware detection: RAM, CPU cores, GPU/VRAM (nvidia-smi ho to), adaptive mode high/medium/low + recommendation
-- Central orb + live waveform HUD, glass panels, charcoal + cyan, emergency stop hamesha screen par
-- Chat with provider fallback; Ollama/LM Studio/OpenAI-compatible + Anthropic native
-- Permission gate: file write/read aur terminal command pehle approval mangte hain; file sirf `workspace_files/` ke andar; terminal sirf allowlist (`echo, ls, dir, pwd, date, whoami, python`), shell operators band
-- SQLite audit log + task history (`data/senzo.db`), approvals record
-- 4-agent monitor: Architect, UI/UX, Lead Developer, QA
-- Emergency stop: sab execution foran rukta hai, resume button se wapas
+```text
+http://127.0.0.1:8765
+```
 
-## Tests
+On first launch, the setup wizard lets you choose a language and AI provider. You can skip provider setup and explore SENZO in clearly labelled **Mock / Demo Mode**.
+
+## AI Provider Setup
+
+Add API keys in either of two ways:
+
+1. Open the **Providers** panel in the UI, paste your key, save, and run the connection test.
+2. Copy `.env.example` to `.env` and add your keys there.
+
+| Provider | Type | Notes |
+| --- | --- | --- |
+| Ollama | Free Local | Runs models on your own machine |
+| LM Studio | Free Local | Local OpenAI-compatible server |
+| Groq | Free Quota | Free tier with limits |
+| Google Gemini | Free Quota | Free tier with limits, default model `gemini-flash-lite-latest` |
+| OpenRouter | Free Quota | Free models and paid models, depending on selection |
+| OpenAI | Paid | API billing required |
+| Anthropic Claude | Paid | API billing required |
+| xAI Grok | Paid | API billing required |
+
+Never commit real API keys. The included `.gitignore` excludes `.env`, local data, and secrets.
+
+## Desktop and Background Mode
+
+SENZO includes a background service so the backend can stay alive after the browser is closed, plus a Tauri 2 desktop shell scaffold with a tray icon.
+
+See [`desktop/README.md`](desktop/README.md) for Windows background startup and Tauri build steps.
+
+## Computer Control
+
+Computer control is **off by default**. Enable the control permission, then approve each action before it runs. Destructive actions, such as closing a window, require an additional confirmation.
+
+Without PyAutoGUI, SENZO uses a clearly labelled **Dry-Run / Simulation** mode and does not move the real mouse.
+
+To enable real control on Windows:
+
+```bash
+pip install -r requirements-control.txt
+python run.py
+```
+
+Moving the mouse to a screen corner triggers the PyAutoGUI failsafe. The Emergency Stop button also halts execution immediately.
+
+## Security Model
+
+- Local-only server binding (`127.0.0.1`)
+- Explicit approval before file, terminal, app, screen, and control actions
+- File access restricted to `workspace_files/`
+- Terminal command allowlist with shell operators blocked
+- Path traversal and symlink escape protection
+- XSS escaping in the interface
+- SQLite audit log for approvals and executions
+- API keys stored locally in `data/secrets.json` with restricted permissions where supported
+- No mock success presented as a real AI response
+
+## Testing
+
 ```bash
 pip install pytest httpx
 python -m pytest tests/ -q
 ```
 
-## Phase 3 mein naya
-- Desktop: `desktop/background_service.py` (browser band ho tab bhi backend zinda), Tauri 2 shell scaffold `desktop/src-tauri/` (tray icon) — tafseel `desktop/README.md`
-- Voice: mic button STT (ur-PK) + jawab bolna TTS + wake word "SENZO" (Chrome/Edge Web Speech); backend hooks `/api/voice/*`; background wake word openWakeWord optional (custom model chahiye)
-- Screen awareness: default OFF, permission ON karne par hi screenshot, sirf local + audit record
-- App launch allowlist (chrome/vscode/notepad/explorer/calculator/browser), har launch approval ke baad
-- Provider Test button + `python scripts/test_providers.py` — bina key ke bhi endpoint check
-- Bug audit fixes: terminal se `python -c` arbitrary code band, XSS escaping, key typing ke darmiyan panel refresh band, khaali message reject, symlink path traversal band
+Provider endpoint checks without exposing keys:
 
-## Sach wali limits (Phase 3)
-- Tauri shell is Linux machine par compile nahi hua (Rust nahi hai); Windows build tumhare laptop par hoga — `desktop/README.md` mein steps hain.
-- Background wake word tayyar model ke baghair nahi chalega; UI wake word Chrome/Edge mein chalta hai.
-- Screen capture Windows par Pillow ImageGrab se hoga; yahan display nahi is liye asal screenshot test nahi hua, permission gate test hua hai.
-- Mouse/keyboard control abhi nahi (Phase 4).
-- 4 agents abhi monitor/pipeline states hain; asal alag-model multi-agent loops Phase 5.
-- API keys `data/secrets.json` mein local save hoti hain (chmod 600 jahan mumkin); OS keychain integration baad mein.
-- GPU detection sirf NVIDIA (nvidia-smi) par; warna "nahi mila" saaf dikhega.
+```bash
+python scripts/test_providers.py
+```
 
-## Phase 3.1 mein naya
-- Upar language selector: English / اردو / हिन्दी / Hinglish (Roman Urdu) — poori UI, voice sunna (en-US/ur-PK/hi-IN) aur jawab bolna usi zaban mein; Urdu par RTL layout. Pasand save rehti hai.
-- Pehli dafa khulne par setup wizard: zaban chuno → provider + key (Free Local/Free Quota/Paid labels) → connection test → shuru. Skip par saaf Mock Mode.
-- Premium UI polish: animated orb particles/rings, glass panels, suggestion chips, header clock.
+## Project Structure
 
-## Phase 4 — Computer Control (mouse / keyboard / window)
-- Workflows panel mein **Computer Control** section: mouse move/click/double/right,
-  scroll, type text, Enter/Tab/Esc, Ctrl+S/C/V, window minimize/maximize/close,
-  app switch. Har button pehle approval mangta hai.
-- **Control permission** toggle default OFF hai; OFF ho to kuch nahi chalta.
-  Window close jaisi destructive action par alag confirm checkbox bhi lagega.
-- Bina `pyautogui` ke mode **DRY-RUN / SIMULATION** hai — screen par saaf likha
-  aata hai, asal mouse nahi hilta.
-- Asal control (Windows): `pip install -r requirements-control.txt`, SENZO chalao,
-  permission ON karo, action approve karo. Mouse ko corner par le jane se
-  PyAutoGUI failsafe foran rok deta hai. Emergency Stop bhi sab rok deta hai.
-- Har action SQLite audit log mein record hota hai.
+```text
+senzo-ai/
+├── backend/          FastAPI app, providers, hardware, tools, control, agents
+├── frontend/         Jarvis-style command center interface
+├── desktop/          Background service and Tauri shell scaffold
+├── scripts/          Provider testing utilities
+├── tests/            Automated test suite
+├── workspace_files/  Approved file workspace
+├── AUDIT-REPORT.md   Final A-Z audit report
+├── requirements.txt
+└── run.py
+```
+
+## Known Limitations
+
+- Real AI replies require a configured provider or a running local model. Without one, SENZO stays in Mock / Demo Mode.
+- Voice recognition uses the Web Speech API and works best in Chrome or Edge.
+- Background wake-word detection needs a trained custom openWakeWord model.
+- GPU detection currently uses NVIDIA `nvidia-smi`.
+- The Tauri shell must be compiled on the target Windows machine.
+- Multi-agent entries currently show monitored pipeline states; independent model-per-agent loops are planned for a later phase.
+
+## Roadmap
+
+- Independent multi-agent execution loops with per-agent models
+- OS keychain storage for API credentials
+- Trained SENZO wake-word model
+- Accessibility-tree and DOM-first computer control
+- Packaged Windows installer
+
+## License
+
+SENZO is released under the [MIT License](LICENSE).
+
+Copyright © 2026 Mohsin Raza.
