@@ -296,3 +296,54 @@ def test_left_rail_has_labels_and_voice_is_continuous():
     assert "rail:['Home','Chat','Agents','Tools'" in html
     assert "<small>${esc(rl[i]||v)}</small>" in html
     assert "r.continuous=true" in html and "2800" in html
+
+def test_one_time_agree_session():
+    """Ek dafa agree -> commands bina approval; destructive phir bhi confirm;
+    emergency stop agree khatam kar deta hai."""
+    from fastapi.testclient import TestClient
+    from backend import control
+    from backend.app import app
+    c = TestClient(app)
+    store.set_session_agree(False); store.set_emergency_stop(False)
+    try:
+        # agree OFF: normal approval gate
+        r = c.post("/api/tools/request", json={"tool": "terminal",
+                   "params": {"command": "echo pehle"}}).json()
+        assert r["status"] == "pending"
+        # ek dafa agree
+        assert c.post("/api/session/agree", json={"agree": True}).json()["session_agreed"] is True
+        assert c.get("/api/health").json()["session_agreed"] is True
+        # ab command foran execute, approval wait nahi
+        r = c.post("/api/tools/request", json={"tool": "terminal",
+                   "params": {"command": "echo senzo-agree"}}).json()
+        assert r["status"] == "executed" and "senzo-agree" in r["result"]
+        # natural command bhi bina approval (control ON, dry-run yahan)
+        control.set_permission(True)
+        r = c.post("/api/commands/request",
+                   json={"message": "neeche scroll karo"}).json()
+        assert r["matched"] is True and r["status"] == "executed", r
+        # destructive: window band phir bhi pending confirm
+        r = c.post("/api/commands/request",
+                   json={"message": "window band kar do"}).json()
+        assert r["status"] == "pending" and r["destructive"] is True, r
+        assert tools.decide(r["approval_id"], approve=False)["status"] == "rejected"
+        # mojooda file overwrite bhi destructive confirm
+        r = c.post("/api/tools/request", json={"tool": "file_write",
+                   "params": {"path": "t.txt", "content": "overwrite"}}).json()
+        assert r["status"] == "pending" and r["destructive"] is True
+        tools.decide(r["approval_id"], approve=False)
+        # emergency stop: agree khatam, resume par wapas nahi aata
+        c.post("/api/emergency-stop")
+        assert store.session_agreed() is False
+        c.post("/api/emergency-resume")
+        assert c.get("/api/session/agree").json()["session_agreed"] is False
+        r = c.post("/api/tools/request", json={"tool": "terminal",
+                   "params": {"command": "echo baad"}}).json()
+        assert r["status"] == "pending"
+        tools.decide(r["approval_id"], approve=False)
+        # frontend mein agree button hai
+        html = open("frontend/index.html", encoding="utf-8").read()
+        assert "Ek dafa agree karo" in html and "toggleAgree" in html
+    finally:
+        store.set_session_agree(False); store.set_emergency_stop(False)
+        control.set_permission(False)

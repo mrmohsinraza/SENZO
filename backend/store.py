@@ -7,6 +7,7 @@ os.makedirs(DATA, exist_ok=True)
 DB = os.path.join(DATA, "senzo.db")
 SECRETS = os.path.join(DATA, "secrets.json")
 _lock = threading.Lock()
+_session_agreed = False  # one-time agree: sirf is server session ke liye, restart par khatam
 
 def _db():
     c = sqlite3.connect(DB); c.row_factory = sqlite3.Row
@@ -68,8 +69,20 @@ def emergency_stopped():
     return get_setting("emergency_stop", "0") == "1"
 
 def set_emergency_stop(on):
+    if on:
+        set_session_agree(False)  # emergency stop session agree bhi khatam kar deta hai
     set_setting("emergency_stop", "1" if on else "0")
     audit("emergency_stop", "ON" if on else "OFF (resumed)")
+
+def session_agreed():
+    return _session_agreed and not emergency_stopped()
+
+def set_session_agree(on):
+    global _session_agreed
+    _session_agreed = bool(on)
+    audit("session_agree", "ON (ek dafa agree, is session mein approval nahi lagega; "
+          "destructive phir bhi confirm hoga)" if on else "OFF")
+    return _session_agreed
 
 # --- secrets (API keys): stored locally, masked, never sent back ---
 def _load_secrets():

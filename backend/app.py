@@ -39,7 +39,8 @@ def home():
 @app.get("/api/health")
 def health():
     return {"status": "ok", "app": "SENZO", "phase": "4",
-            "emergency_stop": store.emergency_stopped()}
+            "emergency_stop": store.emergency_stopped(),
+            "session_agreed": store.session_agreed()}
 
 @app.get("/api/hardware")
 def hw():
@@ -75,11 +76,32 @@ def agent_monitor():
 @app.post("/api/tools/request")
 def tool_request(body: ToolIn):
     try:
-        aid = tools.request_tool(body.tool, body.params)
+        r = tools.request_result(body.tool, body.params)
     except Exception as e:
         raise HTTPException(400, str(e))
-    return {"approval_id": aid, "status": "pending",
-            "note": "Approval ke baghair kuch execute nahi hoga."}
+    r["note"] = ("Session agree ON hai, kaam ho gaya." if r["status"] == "executed"
+                 else "Destructive kaam hai, confirm/approve karo."
+                 if r["destructive"] else
+                 "Approval ke baghair kuch execute nahi hoga.")
+    return r
+
+class AgreeIn(BaseModel):
+    agree: bool
+
+@app.get("/api/session/agree")
+def session_agree_status():
+    return {"session_agreed": store.session_agreed(),
+            "emergency_stop": store.emergency_stopped(),
+            "note": "Ek dafa agree karo, is session mein commands bina "
+                    "approval chalengay. Destructive kaam phir bhi confirm "
+                    "hoga. Emergency stop ya server restart par agree khatam."}
+
+@app.post("/api/session/agree")
+def session_agree_set(body: AgreeIn):
+    if body.agree and store.emergency_stopped():
+        raise HTTPException(423, "Emergency stop ON hai, pehle Resume karo.")
+    return {"session_agreed": store.set_session_agree(body.agree),
+            "emergency_stop": store.emergency_stopped()}
 
 class CommandIn(BaseModel):
     message: str
@@ -99,13 +121,16 @@ def command_request(body: CommandIn):
                 "detail": "Is kaam ke liye pehle Workflows mein Control "
                           "permission ON karo, phir yehi command dobara bolo."}
     try:
-        aid = tools.request_tool("natural_workflow",
+        r = tools.request_result("natural_workflow",
                                  {"steps": plan["steps"], "summary": plan["summary"]})
     except Exception as e:
         raise HTTPException(400, str(e))
-    return {"matched": True, "approval_id": aid, "status": "pending",
+    return {"matched": True, **r,
             "summary": plan["summary"], "mode": control.status()["mode"],
-            "note": "Approve dabane par steps ek ke baad ek chalengay."}
+            "note": ("Session agree ON hai, steps chal gaye." if r["status"] == "executed"
+                     else "Destructive step hai, Approve dabao tab chalega."
+                     if r["destructive"] else
+                     "Approve dabane par steps ek ke baad ek chalengay.")}
 
 @app.post("/api/tools/decide/{aid}")
 def tool_decide(aid: int, body: DecideIn):
@@ -123,7 +148,7 @@ def approvals():
 @app.post("/api/emergency-stop")
 def estop():
     store.set_emergency_stop(True)
-    return {"emergency_stop": True}
+    return {"emergency_stop": True, "session_agreed": False}
 
 @app.post("/api/emergency-resume")
 def eresume():
@@ -238,10 +263,11 @@ def control_perm_set(body: ControlPermIn):
 def control_request(body: ControlIn):
     """Approval gate: yahan sirf request banti hai, execute approval ke baad."""
     try:
-        aid = tools.request_tool("control_" + body.action, body.params)
+        r = tools.request_result("control_" + body.action, body.params)
     except Exception as e:
         raise HTTPException(400, str(e))
-    return {"approval_id": aid, "status": "pending",
-            "destructive": control.is_destructive(body.action, body.params),
-            "mode": control.status()["mode"],
-            "note": "Approval ke baghair kuch execute nahi hoga."}
+    return {**r, "mode": control.status()["mode"],
+            "note": ("Session agree ON hai, kaam ho gaya." if r["status"] == "executed"
+                     else "Destructive kaam hai, confirm/approve karo."
+                     if r["destructive"] else
+                     "Approval ke baghair kuch execute nahi hoga.")}

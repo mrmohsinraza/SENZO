@@ -56,6 +56,27 @@ def _validate_terminal(command):
         raise PermissionError("Shell operators allowed nahi hain.")
     return parts
 
+def is_destructive_tool(tool, params):
+    """Destructive = session agree ke bawajood har dafa confirm.
+    Window band, delete key, alt+f4/ctrl+q/ctrl+w, mojooda file overwrite."""
+    params = params or {}
+    if tool in CONTROL_TOOLS:
+        from . import control
+        return control.is_destructive(tool[len("control_"):], params)
+    if tool == "natural_workflow":
+        from . import control
+        for step in params.get("steps") or []:
+            if isinstance(step, dict) and control.is_destructive(
+                    step.get("action", ""), step):
+                return True
+        return False
+    if tool == "file_write":
+        try:
+            return os.path.exists(_safe_path(params.get("path", "")))
+        except Exception:
+            return True
+    return False
+
 def request_tool(tool, params):
     if store.emergency_stopped():
         raise PermissionError("Emergency stop ON hai — nayi request bhi band hai, pehle Resume karo.")
@@ -71,8 +92,29 @@ def request_tool(tool, params):
     elif tool not in ("app_launch",):
         raise ValueError(f"Unknown tool: {tool}")
     aid = store.create_approval(tool, params)
+    if store.session_agreed() and not is_destructive_tool(tool, params):
+        # One-time agree session: approval ka wait nahi, foran execute.
+        # Record phir bhi banta hai taake audit/history saaf rahe.
+        store.audit("session_auto_execute", f"#{aid} {tool}")
+        try:
+            result = execute(tool, params)
+            store.set_approval(aid, "executed", result)
+            store.add_task("tool", f"{tool} #{aid}", "done", result)
+        except Exception as e:
+            store.set_approval(aid, "failed", str(e))
+            store.audit("approval_failed", f"#{aid}: {e}")
+        return aid
     store.audit("approval_requested", f"#{aid} {tool} {params}")
     return aid
+
+def request_result(tool, params):
+    """request_tool + status/result, API ke liye."""
+    aid = request_tool(tool, params)
+    ap = store.get_approval(aid) or {}
+    return {"approval_id": aid, "status": ap.get("status", "pending"),
+            "result": ap.get("result") or None,
+            "destructive": is_destructive_tool(tool, params),
+            "session_agreed": store.session_agreed()}
 
 def execute(tool, params):
     if store.emergency_stopped():

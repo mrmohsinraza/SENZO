@@ -27,6 +27,7 @@ Built by [Mr Mohsin Raza](https://mrmohsinraza.github.io/), BS Cyber Security st
 - **Four languages** — English, Urdu (RTL), Hindi, and Hinglish (Roman Urdu)
 - **First-run setup wizard** — choose language, provider, and API key, test the connection, then start
 - **Permission gate** — file, terminal, app-launch, screen, and computer-control actions require explicit approval
+- **One-time agree session** — click "Ek dafa agree karo" once and commands in that session run without approval each time; destructive actions (window close, delete, overwriting a file) still ask every time, and Emergency Stop or a server restart ends the agree
 - **Computer control** — mouse, keyboard, scrolling, and window actions with dry-run simulation when real control is unavailable
 - **Screen awareness** — disabled by default, local-only capture after permission, recorded in the audit log
 - **Emergency stop** — instantly stops execution, with resume when you are ready

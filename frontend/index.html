@@ -233,6 +233,7 @@ footer{position:fixed;bottom:0;inset-inline:0;height:0;z-index:1;pointer-events:
  <select id="langsel" aria-label="Language" onchange="setLang(this.value)">
   <option value="en">🌐 English</option><option value="ur">🌐 اردو</option><option value="hi">🌐 हिन्दी</option><option value="hinglish">🌐 Hinglish</option>
  </select>
+ <button id="agreebtn" class="ghost" onclick="toggleAgree()" title="Ek dafa agree karo, is session mein commands bina approval chalengay. Destructive phir bhi confirm hoga.">✓ Ek dafa agree karo</button>
  <button id="estop" onclick="estop()">■ <span data-i18n="estop">EMERGENCY STOP</span></button>
  <button class="profile" onclick="openPanel('profile')"><span class="avatar">M</span><span><b>Mohsin Raza</b><span data-i18n="owner">Owner</span></span><span style="color:var(--mut)">⌄</span></button>
 </header>
@@ -342,6 +343,7 @@ footer{position:fixed;bottom:0;inset-inline:0;height:0;z-index:1;pointer-events:
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id);
+let sessionAgreed=false;
 let lang='en',speaking=false,speakOn=true,wakeOn=false,recog=null,screenOn=false,emergency=false,wizStep=1;
 let provCache=[],agentCache=[],auditCache=[],taskCache=[],approvalCache=[],hwCache=null,openProv=null,activeView='overview';
 const VOICE={en:'en-US',ur:'ur-PK',hi:'hi-IN',hinglish:'ur-PK'};
@@ -561,6 +563,9 @@ async function send(){const m=$('msg').value.trim();if(!m)return;$('msg').value=
    if(cmd.needs_permission){addMsg(cmd.summary+'\n'+cmd.detail,'senzo');
     $('status').textContent='Control permission ON karo — Workflows panel khul raha hai.';
     setTimeout(()=>openPanel('workflows'),350);return}
+   if(cmd.status==='executed'||cmd.status==='failed'){addMsg('Plan: '+cmd.summary+'\n'+(cmd.result||cmd.status),'senzo');
+    $('status').textContent=cmd.status==='executed'?'Ho gaya — session agree ON hai, approval nahi laga.':'Kaam nahi hua, wajah upar hai.';
+    refresh();return}
    if(cmd.approval_id){addMsg('Plan: '+cmd.summary+'\nApproval #'+cmd.approval_id+
      ' — Approve dabao, phir steps ek ke baad ek chalengay.'+
      (cmd.mode==='dry-run'?'\nNote: abhi DRY-RUN hai, asal type ke liye pyautogui install karo.':''),'senzo');
@@ -574,14 +579,23 @@ async function send(){const m=$('msg').value.trim();if(!m)return;$('msg').value=
  }catch(e){addMsg('Error: '+e.message,'senzo')}
  speaking=false;refresh()}
 async function toolReq(tool,params){const r=await post('/api/tools/request',{tool,params});
- if(r.approval_id){toast(T().approvalAsked(r.approval_id));addMsg(T().approvalAsked(r.approval_id),'senzo')}
+ if(r.status==='executed'||r.status==='failed'){toast(r.status);addMsg(r.status+' — '+(r.result||''),'senzo')}
+ else if(r.approval_id){toast(T().approvalAsked(r.approval_id));addMsg(T().approvalAsked(r.approval_id),'senzo')}
  else toast(r.detail||'Error');refresh();return r}
 async function decide(id,ok){const r=await post('/api/tools/decide/'+id,{approve:ok});
  toast('#'+id+': '+r.status);addMsg('#'+id+': '+r.status+' — '+(r.result||''),'senzo');
  await refresh();if($('overlay').classList.contains('open'))openPanel('approvals')}
+function updateAgree(){const b=$('agreebtn');if(!b)return;
+ b.textContent=sessionAgreed?'✓ Agree ON — band karo':'✓ Ek dafa agree karo';
+ b.style.borderColor=sessionAgreed?'#22d3ee':'';b.style.color=sessionAgreed?'#22d3ee':''}
+async function toggleAgree(){if(!sessionAgreed&&!confirm('Ek dafa agree karo?\n\nIs session mein tumhari commands bina har dafa approval ke chalengay.\nWindow band / delete jese destructive kaam phir bhi har dafa confirm hongay.\nEmergency Stop dabane ya server band karne par agree khatam ho jayega.'))return;
+ const r=await post('/api/session/agree',{agree:!sessionAgreed});
+ sessionAgreed=!!r.session_agreed;updateAgree();
+ toast(sessionAgreed?'Agree ON hai. Ab commands bina approval chalengay, destructive phir bhi confirm hoga.':'Agree band ho gaya. Ab har kaam approval mangega.');
+ addMsg(sessionAgreed?'Agree ON hai bhai. Ab command bolo, approval nahi lagega. Destructive kaam par phir bhi confirm karunga.':'Agree band hai. Ab har kaam par approval lagega.','senzo');refresh()}
 async function estop(){const h=await j('/api/health');
  if(h.emergency_stop){await post('/api/emergency-resume');emergency=false;toast(T().resumed)}
- else{await post('/api/emergency-stop');emergency=true;toast(T().stopped);speechSynthesis&&speechSynthesis.cancel()}
+ else{await post('/api/emergency-stop');emergency=true;sessionAgreed=false;updateAgree();toast(T().stopped);speechSynthesis&&speechSynthesis.cancel()}
  updateEstop();refresh()}
 function updateEstop(){$('estop').innerHTML='■ '+esc(emergency?T().resume:T().estop);
  $('listenlabel').textContent=emergency?'STOPPED':T().listening}
@@ -625,7 +639,7 @@ async function refresh(manual){
   const[hw,p,a,ap,au,t,h]=await Promise.all([j('/api/hardware'),j('/api/providers'),j('/api/agents'),
    j('/api/approvals'),j('/api/audit'),j('/api/tasks'),j('/api/health')]);
   hwCache=hw;provCache=p.providers;agentCache=a.agents;approvalCache=ap.approvals;auditCache=au.audit;taskCache=t.tasks;
-  emergency=!!h.emergency_stop;updateEstop();renderProviders();
+  emergency=!!h.emergency_stop;sessionAgreed=!!h.session_agreed;updateEstop();updateAgree();renderProviders();
   const configured=provCache.filter(x=>x.configured).length;
   $('sysgrid').innerHTML=`
    <div class="sys-card"><span>CPU</span>${spark(2)}<b>${hw.cpu_cores} cores</b></div>
@@ -715,7 +729,8 @@ async function controlToggle(){const s=await post('/api/control/permission',{on:
  if($('overlay').classList.contains('open'))openPanel('workflows')}
 function ctlXY(){return{x:parseInt($('ctl-x').value)||0,y:parseInt($('ctl-y').value)||0}}
 async function ctlReq(action,params){const r=await post('/api/control/request',{action,params});
- if(r.approval_id){toast(T().approvalAsked(r.approval_id)+' ['+r.mode+']');refresh()}
+ if(r.status==='executed'||r.status==='failed'){toast(r.status+' ['+r.mode+']');addMsg(r.status+' — '+(r.result||''),'senzo');refresh()}
+ else if(r.approval_id){toast(T().approvalAsked(r.approval_id)+' ['+r.mode+']');refresh()}
  else toast(r.detail||'Request reject ho gayi.')}
 function ctlDestructive(){return $('ctl-confirm')&&$('ctl-confirm').checked}
 /* panels */
@@ -741,6 +756,8 @@ async function openPanel(name){
    <button class="big-btn" onclick="healthCheck()"><b>∿ ${T().wf.health}</b><span>Backend, hardware, providers</span></button></div>
    <h3 style="margin:18px 0 8px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">🖱 COMPUTER CONTROL — PHASE 4</h3>
    <p class="empty" id="ctl-mode">${ctl?esc(ctl.mode_label):''}</p>
+   <div class="toggle-row"><span><b>Ek dafa agree (session)</b><span>ON ho to commands bina har dafa approval ke chalengay. Destructive (window band/delete) phir bhi confirm hoga. Emergency stop par agree khatam.</span></span>
+   <button class="switch ${sessionAgreed?'on':''}" onclick="toggleAgree()" aria-label="Session agree"></button></div>
    <div class="toggle-row"><span><b>Control permission</b><span>OFF ho to mouse/keyboard kabhi nahi chalega. Har action approval bhi mangta hai.</span></span>
    <button class="switch ${controlOn?'on':''}" onclick="controlToggle()" aria-label="Control permission"></button></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
@@ -792,6 +809,7 @@ async function openPanel(name){
    +toggleRow(T().wf.speak,'Chrome / Edge voice',speakOn,'speakToggle()')
    +toggleRow(T().wf.wake,'"SENZO" bolo, sunna shuru',wakeOn,'wakeToggle();openPanel(\'settings\')')
    +toggleRow(T().wf.screenPerm,'OFF ho to screenshot kabhi nahi lega',screenOn,'screenToggle()')
+   +toggleRow('Ek dafa agree (session)','Commands bina approval, destructive phir bhi confirm',sessionAgreed,'toggleAgree()')
    +toggleRow('Control permission','Mouse/keyboard — OFF ho to kabhi nahi chalega',controlOn,'controlToggle()')
    +`<div class="grid2" style="margin-top:16px">
       <button class="big-btn" onclick="closePanel();openWizard()"><b>✦ ${T().wf.setupAgain}</b><span>Language + provider</span></button>
