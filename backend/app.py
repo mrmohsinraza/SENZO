@@ -94,10 +94,9 @@ def command_request(body: CommandIn):
         return {"matched": False}
     if plan.get("needs_text"):
         return {"matched": True, "needs_text": True, "summary": plan["summary"]}
-    needs_type = any(s["action"] == "type_text" for s in plan["steps"])
-    if needs_type and not control.permission():
+    if plan.get("needs_control") and not control.permission():
         return {"matched": True, "needs_permission": True, "summary": plan["summary"],
-                "detail": "Type karne ke liye pehle Workflows mein Control "
+                "detail": "Is kaam ke liye pehle Workflows mein Control "
                           "permission ON karo, phir yehi command dobara bolo."}
     try:
         aid = tools.request_tool("natural_workflow",

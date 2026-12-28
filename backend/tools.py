@@ -22,8 +22,8 @@ def _validate_workflow(params):
     Har step allowlist se validate hota hai, approval se pehle."""
     from . import control, desktop
     steps = (params or {}).get("steps")
-    if not isinstance(steps, list) or not (1 <= len(steps) <= 4):
-        raise ValueError("Workflow mein 1-4 steps hone chahiyein.")
+    if not isinstance(steps, list) or not (1 <= len(steps) <= 8):
+        raise ValueError("Workflow mein 1-8 steps hone chahiyein.")
     clean = []
     for step in steps:
         if not isinstance(step, dict):
@@ -39,9 +39,11 @@ def _validate_workflow(params):
                     or not (0 <= secs <= 10):
                 raise ValueError("Wait 0-10 seconds ke andar ho.")
             clean.append({"action": action, "seconds": float(secs)})
-        elif action == "type_text":
-            p = control.validate("type_text", {"text": step.get("text", "")})
-            clean.append({"action": action, "text": p["text"]})
+        elif action in ("type_text", "key_press", "hotkey", "mouse_scroll",
+                        "window_action", "app_switch", "mouse_click"):
+            p = control.validate(action, {k: v for k, v in step.items()
+                                          if k != "action"})
+            clean.append({"action": action, **p})
         else:
             raise ValueError(f"Workflow action allowed nahi: {action}")
     return {"steps": clean, "summary": str((params or {}).get("summary", ""))[:300]}
@@ -98,10 +100,10 @@ def execute(tool, params):
         import time
         from . import control, desktop
         plan = _validate_workflow(params)
-        if any(s["action"] == "type_text" for s in plan["steps"]) \
-                and not control.permission():
+        if any(s["action"] != "app_launch" and s["action"] != "wait"
+               for s in plan["steps"]) and not control.permission():
             raise PermissionError(
-                "Control permission OFF hai, is liye type nahi ho sakta. "
+                "Control permission OFF hai, is liye ye kaam nahi ho sakta. "
                 "Pehle Workflows mein Control permission ON karo, phir dobara bolo.")
         results = []
         for step in plan["steps"]:
@@ -113,8 +115,10 @@ def execute(tool, params):
             elif step["action"] == "wait":
                 time.sleep(step["seconds"])
                 results.append(f"{step['seconds']}s wait kiya taake app khul jaye.")
-            elif step["action"] == "type_text":
-                results.append(control.execute("type_text", {"text": step["text"]}))
+            else:
+                results.append(control.execute(
+                    step["action"],
+                    {k: v for k, v in step.items() if k != "action"}))
         return " | ".join(results)
     raise ValueError(tool)
 

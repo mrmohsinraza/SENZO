@@ -269,3 +269,30 @@ def test_natural_workflow_permission_and_validation(monkeypatch):
             tools.request_tool("natural_workflow", {"steps": steps}); assert False
         except ValueError:
             pass
+
+def test_natural_full_hinglish_one_breath():
+    """Mohsin jese bolta hai, ek lambi command, ek hi plan."""
+    from backend.commands import parse_natural_command as parse
+    plan = parse("senzo bhai zara excel khol do phir usme mera naam "
+                 "Mohsin Raza likh do phir enter dabao aur save kar do")
+    assert [s["action"] for s in plan["steps"]] == [
+        "app_launch", "wait", "type_text", "key_press", "hotkey"]
+    assert plan["text"] == "Mohsin Raza"
+    assert plan["steps"][-1]["keys"] == ["ctrl", "s"]
+    # ghalat spelling bhi chalti hai
+    assert parse("eksel khol do")["app"] == "excel"
+    assert parse("krom kholo youtube likho enter dabao")["steps"][-1]["key"] == "enter"
+    # chhote kaam bhi natural
+    assert parse("neeche scroll karo")["steps"][0]["amount"] < 0
+    assert parse("copy karo phir paste karo")["steps"][1]["keys"] == ["ctrl", "v"]
+    assert parse("window band kar do")["steps"][0]["confirm_destructive"] is True
+    assert parse("ایکسل کھولو پھر محسن لکھو")["app"] == "excel"
+    # sawal command nahi banta
+    assert parse("file save kaise karun") is None
+    assert parse("copy kya hai") is None
+
+def test_left_rail_has_labels_and_voice_is_continuous():
+    html = open("frontend/index.html", encoding="utf-8").read()
+    assert "rail:['Home','Chat','Agents','Tools'" in html
+    assert "<small>${esc(rl[i]||v)}</small>" in html
+    assert "r.continuous=true" in html and "2800" in html

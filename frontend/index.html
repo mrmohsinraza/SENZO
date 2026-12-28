@@ -48,9 +48,11 @@ nav button:hover{color:var(--txt)}nav button.on{color:#fff;border-bottom-color:v
 #estop{background:linear-gradient(135deg,#fb4d6d,#be123c);color:#fff;padding:9px 14px;border-radius:10px;font-weight:800;font-size:12px;
  box-shadow:0 0 18px rgba(251,77,109,.35);transition:filter .18s}#estop:hover{filter:brightness(1.15)}
 /* ===== layout ===== */
-.shell{display:grid;grid-template-columns:52px 300px minmax(0,1fr) 330px;gap:14px;min-height:calc(100dvh - 64px);padding:14px 16px 16px;align-items:start;position:relative;z-index:2}
-.rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:6px}
-.rail button{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;color:var(--mut);font-size:17px;transition:all .18s var(--ease)}
+.shell{display:grid;grid-template-columns:84px 300px minmax(0,1fr) 330px;gap:14px;min-height:calc(100dvh - 64px);padding:14px 16px 16px;align-items:start;position:relative;z-index:2}
+.rail{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:8px 4px;border:1px solid var(--line);border-radius:16px;background:rgba(6,14,20,.55);backdrop-filter:blur(14px)}
+.rail button{min-height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mut);font-size:17px;transition:all .18s var(--ease);padding:6px 2px}
+.rail button small{font-size:10.5px;font-weight:700;letter-spacing:.02em;line-height:1.1;color:inherit}
+.rail button.on small{color:#fff}
 .rail button:hover{color:#fff;background:rgba(56,189,248,.12)}
 .rail button.on{color:var(--cyan);background:rgba(34,211,238,.13);box-shadow:inset 2px 0 0 var(--cyan),0 0 16px rgba(34,211,238,.22)}
 .rail .sp{flex:1}
@@ -203,16 +205,16 @@ footer{position:fixed;bottom:0;inset-inline:0;height:0;z-index:1;pointer-events:
  border:1px solid var(--line2);color:var(--txt);border-radius:12px;padding:11px 18px;font-size:13px;opacity:0;pointer-events:none;
  transition:all .3s var(--ease);box-shadow:0 16px 44px rgba(0,0,0,.55);max-width:92vw;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-@media(max-width:1500px){.shell{grid-template-columns:48px 272px minmax(0,1fr) 300px;gap:11px;padding:11px 12px 14px}
+@media(max-width:1500px){.shell{grid-template-columns:80px 272px minmax(0,1fr) 300px;gap:11px;padding:11px 12px 14px}
  nav button{padding:7px 8px;font-size:13px}.search{display:none}.profile{display:none}.clockbox{display:none}
  .prov .model{display:none}.task time{display:none}.tag{font-size:9.5px;padding:1px 6px}}
-@media(max-width:1240px){.shell{grid-template-columns:44px 238px minmax(0,1fr) 262px;gap:10px}
+@media(max-width:1240px){.shell{grid-template-columns:76px 238px minmax(0,1fr) 262px;gap:10px}
  .search{display:none}.concept{display:none}.brand{min-width:0}.brand small{display:none}
  .orb-stage{width:min(400px,94%,54dvh)}.panel{padding:13px}.prov{gap:9px;padding:9px}.picon{width:36px;height:36px;flex-basis:36px}}
 @media(max-height:820px){header{min-height:56px}.orb-stage{width:min(400px,92%,46dvh)}
  .center h2{font-size:32px}.center .hello{margin-bottom:7px}.chips{margin-bottom:8px}.chip{padding:6px 13px}}
 @media(max-height:680px){.orb-tag{display:none}.orb-stage{width:min(320px,90%,40dvh)}.center h2{font-size:28px}.hints{display:none}}
-@media(max-width:1020px){.shell{grid-template-columns:minmax(0,1fr);min-height:0}.rail{flex-direction:row;justify-content:center;flex-wrap:wrap}
+@media(max-width:1020px){.shell{grid-template-columns:minmax(0,1fr);min-height:0}.rail{flex-direction:row;justify-content:center;flex-wrap:wrap}.rail button{min-width:64px}
  .shell>*{min-width:0}.col,.center{overflow:visible;max-height:none}.center{order:-1}nav{display:none}.brand{min-width:0}
  .orb-stage{width:min(440px,94vw)}.rail .sp{display:none}}
 @media(max-width:640px){header{flex-wrap:wrap;height:auto;padding:10px 12px;row-gap:8px}
@@ -276,6 +278,10 @@ footer{position:fixed;bottom:0;inset-inline:0;height:0;z-index:1;pointer-events:
    <button onclick="openPanel('agents')">@ <span data-i18n="hintAgent">Mention agent</span></button>
    <span class="route"><select id="provsel" aria-label="Provider"></select><span>·</span><button onclick="openPanel('providers')" data-i18n="autoRoute">Auto-route ⌄</button></span>
   </div>
+  <div class="hints" style="justify-content:center">
+   <button onclick="exampleCmd(this)">Excel kholo phir Mohsin Raza likho phir enter dabao aur save kar do</button>
+   <button onclick="exampleCmd(this)">Notepad kholo aur Salam likho</button>
+   <button onclick="exampleCmd(this)">Neeche scroll karo</button></div>
   <div id="status"></div>
  </section>
 
@@ -342,6 +348,7 @@ const VOICE={en:'en-US',ur:'ur-PK',hi:'hi-IN',hinglish:'ur-PK'};
 const I18N={
 en:{tagline:'COMMAND CENTER',owner:'Owner',estop:'EMERGENCY STOP',resume:'RESUME SENZO',searchPh:'Search or command…',
  nav:['Overview','Agents','Providers','Workflows','Memory','Analytics','Settings'],
+ rail:['Home','Chat','Agents','Tools','Memory','Analytics','Tasks','Settings','Profile','Help'],
  providers:'PROVIDERS',manageAll:'Manage all',addProvider:'Add Provider',systemStatus:'SYSTEM STATUS',refresh:'Refresh',
  listening:'LISTENING',ambient:'AMBIENT',hello:'How can I assist you today, Mohsin?',
  chips:[['▤','Summarize','Summarize what SENZO can do for me'],['⌕','Research','Research a topic for me'],['✎','Create','Create something new for me'],['⚡','Automate','Automate a task for me'],['∿','Analyze','Analyze my system status']],
@@ -375,6 +382,7 @@ en:{tagline:'COMMAND CENTER',owner:'Owner',estop:'EMERGENCY STOP',resume:'RESUME
  clearChat:'Chat saaf karo',health:'System health check'}},
 ur:{tagline:'کمانڈ سینٹر',owner:'مالک',estop:'ایمرجنسی اسٹاپ',resume:'سینزو دوبارہ چلاؤ',searchPh:'تلاش یا حکم…',
  nav:['جائزہ','ایجنٹس','پرووائیڈرز','ورک فلو','یادداشت','تجزیہ','ترتیبات'],
+ rail:['ہوم','چیٹ','ایجنٹس','اوزار','یادداشت','تجزیہ','کام','ترتیبات','پروفائل','مدد'],
  providers:'پرووائیڈرز',manageAll:'سب دیکھو',addProvider:'پرووائیڈر شامل کرو',systemStatus:'سسٹم کی حالت',refresh:'تازہ کرو',
  listening:'سن رہا ہے',ambient:'ماحول',hello:'آج میں تمہاری کیا مدد کروں، محسن؟',
  chips:[['▤','خلاصہ','سینزو کیا کر سکتا ہے، خلاصہ بتاؤ'],['⌕','تحقیق','میرے لیے تحقیق کرو'],['✎','بناؤ','میرے لیے کچھ نیا بناؤ'],['⚡','خودکار','میرا کام خودکار کرو'],['∿','تجزیہ','میرے سسٹم کا تجزیہ کرو']],
@@ -402,6 +410,7 @@ ur:{tagline:'کمانڈ سینٹر',owner:'مالک',estop:'ایمرجنسی ا�
  clearChat:'چیٹ صاف کرو',health:'سسٹم چیک'}},
 hi:{tagline:'कमांड सेंटर',owner:'मालिक',estop:'आपातकालीन रोक',resume:'SENZO फिर चलाओ',searchPh:'खोज या आदेश…',
  nav:['अवलोकन','एजेंट','प्रदाता','वर्कफ़्लो','स्मृति','विश्लेषण','सेटिंग'],
+ rail:['होम','चैट','एजेंट','उपकरण','स्मृति','विश्लेषण','कार्य','सेटिंग','प्रोफ़ाइल','मदद'],
  providers:'प्रदाता',manageAll:'सब देखो',addProvider:'प्रदाता जोड़ो',systemStatus:'सिस्टम स्थिति',refresh:'ताज़ा करो',
  listening:'सुन रहा है',ambient:'परिवेश',hello:'आज मैं तुम्हारी क्या मदद करूँ, मोहसिन?',
  chips:[['▤','सारांश','SENZO क्या कर सकता है, सारांश बताओ'],['⌕','शोध','मेरे लिए शोध करो'],['✎','बनाओ','मेरे लिए कुछ नया बनाओ'],['⚡','स्वचालित','मेरा काम स्वचालित करो'],['∿','विश्लेषण','मेरे सिस्टम का विश्लेषण करो']],
@@ -429,6 +438,7 @@ hi:{tagline:'कमांड सेंटर',owner:'मालिक',estop:'आ
  clearChat:'चैट साफ़ करो',health:'सिस्टम जाँच'}},
 hinglish:{tagline:'COMMAND CENTER',owner:'Owner',estop:'EMERGENCY STOP',resume:'SENZO dobara chalao',searchPh:'Search ya command…',
  nav:['Overview','Agents','Providers','Workflows','Memory','Analytics','Settings'],
+ rail:['Home','Chat','Agents','Tools','Memory','Analytics','Tasks','Settings','Profile','Help'],
  providers:'PROVIDERS',manageAll:'Manage all',addProvider:'Add Provider',systemStatus:'SYSTEM STATUS',refresh:'Refresh',
  listening:'SUN RAHA HAI',ambient:'AMBIENT',hello:'Aaj main tumhari kya madad karun, Mohsin?',
  chips:[['▤','Summarize','SENZO kya kar sakta hai, summarize karo'],['⌕','Research','Mere liye research karo'],['✎','Create','Mere liye kuch naya banao'],['⚡','Automate','Mera kaam automate karo'],['∿','Analyze','Mere system ka analyze karo']],
@@ -489,10 +499,11 @@ const VIEWS=['overview','agents','providers','workflows','memory','analytics','s
 const RAIL=[['overview','▦'],['chat','💬'],['agents','⬡'],['workflows','▣'],['memory','🗄'],['analytics','∿'],['tasks','🗓']];
 function renderNav(){
  $('topnav').innerHTML=VIEWS.map((v,i)=>`<button class="${activeView===v?'on':''}" onclick="goView('${v}')">${esc(T().nav[i])}</button>`).join('');
- $('rail').innerHTML=RAIL.map(([v,ic])=>`<button class="${activeView===v?'on':''}" title="${v}" onclick="goView('${v}')">${ic}</button>`).join('')
-  +`<span class="sp"></span><button title="Settings" onclick="goView('settings')">⚙</button>
-    <button title="Profile" onclick="openPanel('profile')"><span class="avatar" style="width:30px;height:30px;font-size:12px">M</span></button>
-    <button title="Help" onclick="helpChat()">?</button>`}
+ const rl=T().rail||[];
+ $('rail').innerHTML=RAIL.map(([v,ic],i)=>`<button class="${activeView===v?'on':''}" title="${esc(rl[i]||v)}" aria-label="${esc(rl[i]||v)}" onclick="goView('${v}')"><span>${ic}</span><small>${esc(rl[i]||v)}</small></button>`).join('')
+  +`<span class="sp"></span><button class="${activeView==='settings'?'on':''}" title="${esc(rl[7]||'Settings')}" onclick="goView('settings')"><span>⚙</span><small>${esc(rl[7]||'Settings')}</small></button>
+    <button title="${esc(rl[8]||'Profile')}" onclick="openPanel('profile')"><span class="avatar" style="width:30px;height:30px;font-size:12px">M</span><small>${esc(rl[8]||'Profile')}</small></button>
+    <button title="${esc(rl[9]||'Help')}" onclick="helpChat()"><span>?</span><small>${esc(rl[9]||'Help')}</small></button>`}
 function goView(v){activeView=v;renderNav();
  if(v==='overview'){closePanel();window.scrollTo(0,0);return}
  if(v==='chat'){closePanel();if($('chatlog').children.length){document.body.classList.add('chatting');$('chatlog').classList.add('show');scrollChat()}$('msg').focus();return}
@@ -518,6 +529,7 @@ function applyLang(){
 }
 async function setLang(l){lang=l;applyLang();await post('/api/settings',{language:l})}
 function chipSend(m){$('msg').value=m;send()}
+function exampleCmd(el){$('msg').value=el.textContent.trim();$('msg').focus();toast('Command bhar diya — Enter dabao ya mic se bolo')}
 /* chat */
 const CHAT_KEY='senzo_chat_history_v1';
 function saveChat(){try{const items=[...$('chatlog').querySelectorAll('.msg')].slice(-100)
@@ -566,7 +578,7 @@ async function toolReq(tool,params){const r=await post('/api/tools/request',{too
  else toast(r.detail||'Error');refresh();return r}
 async function decide(id,ok){const r=await post('/api/tools/decide/'+id,{approve:ok});
  toast('#'+id+': '+r.status);addMsg('#'+id+': '+r.status+' — '+(r.result||''),'senzo');
- refresh();if($('overlay').classList.contains('open'))openPanel('approvals')}
+ await refresh();if($('overlay').classList.contains('open'))openPanel('approvals')}
 async function estop(){const h=await j('/api/health');
  if(h.emergency_stop){await post('/api/emergency-resume');emergency=false;toast(T().resumed)}
  else{await post('/api/emergency-stop');emergency=true;toast(T().stopped);speechSynthesis&&speechSynthesis.cancel()}
@@ -647,15 +659,19 @@ function micToggle(){const SR=window.SpeechRecognition||window.webkitSpeechRecog
   toast(m);addMsg(m,'senzo');return}
  if(wakeOn)wakeToggle();
  if(window.speechSynthesis)speechSynthesis.cancel();
- const r=new SR();micRec=r;r.lang=VOICE[lang];r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+ const r=new SR();micRec=r;r.lang=VOICE[lang];r.interimResults=true;r.continuous=true;r.maxAlternatives=1;
  let finalText='';
  $('mic').textContent='🔴';$('mic').style.background='rgba(251,77,109,.25)';micActive=true;speaking=true;
- $('status').textContent='🎙 Sun raha hoon… bolo, phir ruk jao';$('msg').placeholder='🎙 Sun raha hoon…';
+ $('status').textContent='🎙 Sun raha hoon… poori baat bolo, rukne par khud bhej dunga';$('msg').placeholder='🎙 Sun raha hoon…';
+ let silenceTimer=null;
+ const armSilence=()=>{clearTimeout(silenceTimer);
+  silenceTimer=setTimeout(()=>{if(micActive&&micRec)micRec.stop()},2800)};
+ armSilence();
  r.onresult=e=>{let interim='';
   for(let i=e.resultIndex;i<e.results.length;i++){
-   if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
+   if(e.results[i].isFinal)finalText+=(finalText?' ':'')+e.results[i][0].transcript.trim();
    else interim+=e.results[i][0].transcript}
-  $('msg').value=(finalText||interim).trim()};
+  $('msg').value=(finalText+(interim?' '+interim:'')).trim();armSilence()};
  r.onerror=e=>{micStopUI();
   const why={'not-allowed':'Mic permission band hai. Chrome address bar ke mic/lock icon se Allow karo.',
    'service-not-allowed':'Mic permission band hai. Chrome settings mein microphone Allow karo.',
@@ -780,11 +796,14 @@ async function openPanel(name){
    +`<div class="grid2" style="margin-top:16px">
       <button class="big-btn" onclick="closePanel();openWizard()"><b>✦ ${T().wf.setupAgain}</b><span>Language + provider</span></button>
       <button class="big-btn" onclick="clearChat()"><b>⌫ ${T().wf.clearChat}</b><span>Screen se chat hatao</span></button></div>`}
- else if(name==='approvals'){const pend=approvalCache.filter(x=>x.status==='pending');
-  B.innerHTML=pend.length?pend.map(x=>`<div class="appr"><b>#${x.id} ${esc(x.tool)}</b>
-   <div class="empty">${esc(x.params)}</div><div class="row">
+ else if(name==='approvals'){const pend=approvalCache.filter(x=>x.status==='pending').slice().reverse();
+  B.innerHTML=pend.length?pend.map(x=>{let nice=x.params;
+   try{const q=JSON.parse(x.params);nice=q.summary||Object.entries(q)
+    .filter(([k])=>k!=='steps').map(([k,v])=>k+': '+(Array.isArray(v)?v.join('+'):v)).join(' · ')}catch(e){}
+   return `<div class="appr"><b>#${x.id} ${esc(x.tool==='natural_workflow'?'Natural command plan':x.tool)}</b>
+   <div style="margin-top:5px;color:#d7e9f2">${esc(nice)}</div><div class="row">
    <button class="btn" onclick="decide(${x.id},true)">${T().approve}</button>
-   <button class="ghost" onclick="decide(${x.id},false)">${T().reject}</button></div></div>`).join('')
+   <button class="ghost" onclick="decide(${x.id},false)">${T().reject}</button></div></div>`}).join('')
    :`<p class="empty">${T().noPending}</p>
      <div class="grid2" style="margin-top:14px">
       <button class="big-btn" onclick="toolReq('terminal',{command:'echo SENZO online'})"><b>⌘ ${T().wf.terminal[0]}</b><span>${T().wf.terminal[1]}</span></button>
