@@ -10,6 +10,8 @@
   <img alt="Status" src="https://img.shields.io/badge/Status-Private_Build-0f172a?style=for-the-badge">
 </p>
 
+Built by [Mr Mohsin Raza](https://mrmohsinraza.github.io/), BS Cyber Security student at the University of Central Punjab (UCP), Lahore, Pakistan. Project page: https://mrmohsinraza.github.io/projects/senzo/ · LinkedIn: https://www.linkedin.com/in/mr-mohsinraza/
+
 **SENZO** is a premium, voice-enabled, hardware-aware autonomous AI desktop assistant and multi-agent command center. It combines a futuristic Jarvis-style interface with a local Python backend, universal AI provider support, permission-gated computer control, and a complete audit trail.
 
 > SENZO runs locally first. Your API keys, memory, tasks, and audit logs stay on your machine.
