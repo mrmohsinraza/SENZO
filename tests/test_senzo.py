@@ -132,8 +132,10 @@ def test_phase4_dry_run_labelled_and_gated(monkeypatch):
     from backend import control
     monkeypatch.setenv("SENZO_CONTROL_DRY_RUN", "1")
     control.set_permission(False)
-    aid = tools.request_tool("control_mouse_click", {"x": 10, "y": 10})
-    assert tools.decide(aid, approve=True)["status"] == "failed"  # permission OFF
+    try:  # permission OFF: request hi nahi banti (full-check fix)
+        tools.request_tool("control_mouse_click", {"x": 10, "y": 10}); assert False
+    except PermissionError as e:
+        assert "Control permission OFF" in str(e)
     control.set_permission(True)
     try:
         aid = tools.request_tool("control_mouse_click", {"x": 10, "y": 10})
@@ -154,6 +156,7 @@ def test_phase4_validation_and_destructive():
         except ValueError:
             pass
     # destructive: confirm ke baghair request hi reject
+    control.set_permission(True)
     try:
         tools.request_tool("control_window_action", {"window": "close"}); assert False
     except ValueError as e:
@@ -161,6 +164,7 @@ def test_phase4_validation_and_destructive():
     aid = tools.request_tool("control_window_action",
                              {"window": "close", "confirm_destructive": True})
     assert tools.decide(aid, approve=False)["status"] == "rejected"
+    control.set_permission(False)
 
 def test_phase4_emergency_stop_blocks_control(monkeypatch):
     from backend import control
@@ -197,6 +201,9 @@ def test_phase4_api(monkeypatch):
     c = TestClient(app)
     s = c.get("/api/control/status").json()
     assert s["mode"] == "dry-run" and "DRY-RUN" in s["mode_label"]
+    assert c.post("/api/control/request",  # permission OFF par request reject
+                  json={"action": "mouse_move", "params": {"x": 5, "y": 5}}).status_code == 400
+    c.post("/api/control/permission", json={"enabled": True})  # alias bhi chalta hai
     assert c.post("/api/control/request",
                   json={"action": "window_action", "params": {"window": "close"}}).status_code == 400
     r = c.post("/api/control/request", json={"action": "mouse_move", "params": {"x": 5, "y": 5}})
@@ -381,3 +388,13 @@ def test_final_background_job_and_wake():
     html = c.get("/").text
     for token in ('id="forb"', "minimizeToOrb", "senzo-orb-pos", "prefers-reduced-motion", "compactSend"):
         assert token in html
+
+
+def test_full_check_aliases_and_jobs_api():
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    c = TestClient(app)
+    assert c.post("/api/commands/request", json={"text": "Excel kya hai?"}).json()["matched"] is False
+    assert c.post("/api/screen/permission", json={"enabled": False}).status_code == 200
+    r = c.post("/api/jobs", json={"goal": "alias report"})
+    assert r.status_code == 200 and r.json()["job"]["title"] == "alias report"

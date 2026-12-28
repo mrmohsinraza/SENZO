@@ -6,8 +6,8 @@
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white">
   <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge">
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-20%2F20_passing-06b6d4?style=for-the-badge">
-  <img alt="Status" src="https://img.shields.io/badge/Status-Private_Build-0f172a?style=for-the-badge">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-29%2F29_passing-06b6d4?style=for-the-badge">
+  <img alt="Status" src="https://img.shields.io/badge/Status-Public-0f172a?style=for-the-badge">
 </p>
 
 Built by [Mr Mohsin Raza](https://mrmohsinraza.github.io/), BS Cyber Security student at the University of Central Punjab (UCP), Lahore, Pakistan. Project page: https://mrmohsinraza.github.io/projects/senzo/ · LinkedIn: https://www.linkedin.com/in/mr-mohsinraza/

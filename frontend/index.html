@@ -606,7 +606,7 @@ function provRow(x){const[ic,col]=PICON[x.name]||['◆','#bae6fd'];
   <span class="picon" style="color:${col}">${ic}</span>
   <span><b>${PNAME[x.name]||x.name}</b><span class="model">${esc(x.model)}</span></span>
   <span class="meta"><span class="tag ${x.label==='Paid'?'paid':''}">${x.label}</span><br>
-  <span class="${on?'online':'offline'}"><i></i>${on?T().online:T().offline}</span></span></button>
+  <span class="${on?'online':'offline'}"><i></i>${on?(x.needs_key?T().online:'Local · Test dabao'):T().offline}</span></span></button>
  <div class="prov-tools ${openProv===x.name?'open':''}">
   ${x.needs_key?`<input id="key-${x.name}" type="password" placeholder="API key ${x.key_masked?'('+x.key_masked+')':''}">
    <button class="btn" onclick="saveKey('${x.name}')">${T().save}</button>`:''}
@@ -813,7 +813,9 @@ async function openPanel(name){
    +toggleRow('Control permission','Mouse/keyboard — OFF ho to kabhi nahi chalega',controlOn,'controlToggle()')
    +`<div class="grid2" style="margin-top:16px">
       <button class="big-btn" onclick="closePanel();openWizard()"><b>✦ ${T().wf.setupAgain}</b><span>Language + provider</span></button>
-      <button class="big-btn" onclick="clearChat()"><b>⌫ ${T().wf.clearChat}</b><span>Screen se chat hatao</span></button></div>`}
+      <button class="big-btn" onclick="clearChat()"><b>⌫ ${T().wf.clearChat}</b><span>Screen se chat hatao</span></button></div>
+      <h3 style="margin:18px 0 8px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">SKILLS / TOOLS</h3>
+      <div id="skills-list"><p class="empty">…</p></div>`;loadSkills()}
  else if(name==='approvals'){const pend=approvalCache.filter(x=>x.status==='pending').slice().reverse();
   B.innerHTML=pend.length?pend.map(x=>{let nice=x.params;
    try{const q=JSON.parse(x.params);nice=q.summary||Object.entries(q)
@@ -834,7 +836,11 @@ async function openPanel(name){
    <span class="t">${esc(x.t)}</span><span class="prio ${x.p}">${x.p}</span><time>${x.time||'—'}</time>
    <button class="icon-btn" style="width:28px;height:28px" onclick="delTask(${i})" aria-label="Delete">✕</button></div>`).join('')
    +`<div style="margin-top:16px;display:flex;gap:9px"><button class="btn" onclick="addTaskPrompt();openPanel('tasks')">+ ${T().tasks}</button>
-     <button class="ghost" onclick="openPanel('memory')">${T().panels.memory[0]}</button></div>`}
+     <button class="ghost" onclick="openPanel('memory')">${T().panels.memory[0]}</button></div>`
+   +`<h3 style="margin:18px 0 8px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">BACKGROUND JOBS</h3>
+     <div id="jobs-list"><p class="empty">…</p></div>
+     <div style="display:flex;gap:8px;margin-top:10px"><input id="job-title" placeholder="Background task, maslan: report banao" style="flex:1">
+     <button class="btn" onclick="startJob()">▶ Start</button></div>`;loadJobs()}
  else if(name==='profile'){B.innerHTML=
    `<div class="kv"><span>Name</span><b>Mohsin Raza</b></div>
     <div class="kv"><span>Role</span><b>${T().owner}</b></div>
@@ -844,6 +850,16 @@ async function openPanel(name){
      <button class="big-btn" onclick="openPanel('settings')"><b>⚙ Settings</b><span>Language, voice, permission</span></button>
      <button class="big-btn" onclick="closePanel();openWizard()"><b>✦ ${T().wf.setupAgain}</b><span>Wizard</span></button></div>`}
 }
+async function loadJobs(){const el=$('jobs-list');if(!el)return;try{const r=await j('/api/jobs');
+ el.innerHTML=(r.jobs||[]).slice(0,8).map(x=>`<div class="list-item">[${esc(x.status)}] ${esc(x.title)} <span style="color:var(--mut)">${esc(x.result||'')}</span>
+ ${x.status==='running'||x.status==='queued'?`<button class="ghost" onclick="cancelJob(${x.id})">Cancel</button>`:''}</div>`).join('')||'<p class="empty">Koi background job nahi</p>'}catch(e){el.innerHTML='<p class="empty">Jobs load nahi hue</p>'}}
+async function startJob(){const t=$('job-title').value.trim();if(!t)return;const r=await post('/api/jobs',{title:t});
+ toast(r.job?'Job shuru: '+t:(r.detail||'Error'));setTimeout(loadJobs,600);setTimeout(loadJobs,3000)}
+async function cancelJob(id){await post('/api/jobs/'+id+'/cancel');loadJobs()}
+async function loadSkills(){const el=$('skills-list');if(!el)return;try{const r=await j('/api/tools/registry');
+ el.innerHTML=(r.tools||[]).map(x=>`<div class="toggle-row"><span><b>${esc(x.id)}</b><span>${esc(x.desc)} · Level ${x.level}</span></span>
+ <button class="switch ${x.enabled?'on':''}" onclick="toggleSkill('${esc(x.id)}',${x.enabled?'false':'true'})" aria-label="${esc(x.id)}"></button></div>`).join('')}catch(e){el.innerHTML='<p class="empty">Skills load nahi hue</p>'}}
+async function toggleSkill(id,on){await post('/api/tools/enable',{tool:id,on});loadSkills()}
 function delTask(i){const a=localTasks();a.splice(i,1);saveTasks(a);renderTasks();openPanel('tasks')}
 function clearChat(){$('chatlog').innerHTML='';$('chatlog').classList.remove('show');document.body.classList.remove('chatting');try{localStorage.removeItem(CHAT_KEY)}catch(e){}closePanel();toast(T().wf.clearChat+' ✓')}
 function speakToggle(){speakOn=!speakOn;if(!speakOn&&window.speechSynthesis)speechSynthesis.cancel();

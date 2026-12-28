@@ -20,3 +20,10 @@ Tests: 28/28 pass (pytest). Browser proof: console errors 0, 1366x768.
 | GitHub publish | PASS | public repo, this push |
 
 Blocked honestly: Windows Tauri compile/tray/always-on-top, custom wake-word model, real mouse/keyboard on this Linux VM, Piper local TTS.
+
+## Full check 2026-12-28 (every function)
+- API probe: 75 checks, all endpoints; natural commands (Hinglish/Urdu/typos), agree session, destructive confirm, emergency stop, screen/control permission, registry disable, jobs lifecycle, file roundtrip, wake word, settings, orb/perf.
+- Browser probe (1366x768 + 390px mobile): 20/20 PASS, console errors 0, all 10 panels, chat, orb, languages incl. Urdu RTL, agree toggle.
+- Tests: 29/29 PASS. Secret scan clean.
+- Bugs fixed in this check: (1) control request was created while control permission OFF — now rejected at request time with clear message; (2) API field aliases accepted (text/enabled/goal) so clients do not 422; (3) Background Jobs UI added to Tasks panel and Skills toggles to Settings (were API-only); (4) local providers no longer labelled "Online" without a test — now "Local · Test dabao"; (5) README badges corrected (29/29, Public).
+- Honest limits unchanged: real mouse/keyboard + screen capture need Windows + requirements-control.txt (DRY-RUN/503 labelled here); real AI needs user API key (labelled MOCK without); provider validate can take ~8s on unreachable network and reports unreachable honestly; Tauri always-on-top/tray build is Windows-only, not tested here.

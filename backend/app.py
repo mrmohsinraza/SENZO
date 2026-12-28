@@ -2,7 +2,7 @@
 import os
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, Field
 from . import agents, commands, control, desktop, hardware, jobs, providers, registry, store, tools
 import time as _time
 _START=_time.time()
@@ -107,7 +107,7 @@ def session_agree_set(body: AgreeIn):
             "emergency_stop": store.emergency_stopped()}
 
 class CommandIn(BaseModel):
-    message: str
+    message: str = Field(validation_alias=AliasChoices("message", "text"))
 
 @app.post("/api/commands/request")
 def command_request(body: CommandIn):
@@ -168,7 +168,7 @@ def tasks():
 
 
 class ScreenPermIn(BaseModel):
-    on: bool
+    on: bool = Field(validation_alias=AliasChoices("on", "enabled"))
 
 class VoiceIn(BaseModel):
     text: str
@@ -248,7 +248,7 @@ def set_settings(body: SettingsIn):
 
 # --- Phase 4 computer control ---
 class ControlPermIn(BaseModel):
-    on: bool
+    on: bool = Field(validation_alias=AliasChoices("on", "enabled"))
 
 class ControlIn(BaseModel):
     action: str
@@ -277,10 +277,10 @@ def control_request(body: ControlIn):
 
 # --- Final directive: registry, background jobs, orb, wake, performance ---
 class JobIn(BaseModel):
-    title: str
+    title: str = Field(validation_alias=AliasChoices("title", "goal"))
 class ToolEnableIn(BaseModel):
     tool: str
-    on: bool
+    on: bool = Field(validation_alias=AliasChoices("on", "enabled"))
 @app.get("/api/tools/registry")
 def tools_registry():
     return {"tools": registry.listing(), "levels": {"1":"low: auto jab permission ON","2":"controlled: approval/session-agree","3":"high: har dafa confirm"}}

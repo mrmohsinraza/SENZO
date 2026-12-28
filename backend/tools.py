@@ -85,6 +85,8 @@ def request_tool(tool, params):
         raise PermissionError("Emergency stop ON hai — nayi request bhi band hai, pehle Resume karo.")
     if tool in CONTROL_TOOLS:  # Phase 4: validate pehle, approval baad mein
         from . import control
+        if not control.permission():
+            raise PermissionError("Control permission OFF hai. Pehle Workflows/Settings mein ON karo, phir command do.")
         params = control.validate(tool[len("control_"):], params)
     elif tool == "terminal":  # final audit fix: ghalat command approval se pehle hi reject
         _validate_terminal(params.get("command", ""))
