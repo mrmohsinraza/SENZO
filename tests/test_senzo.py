@@ -1,0 +1,206 @@
+import os, sys, tempfile
+os.environ["SENZO_DATA_DIR"] = tempfile.mkdtemp()
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from backend import hardware, providers, store, tools  # noqa: E402
+
+def test_hardware_adaptive():
+    h = hardware.detect()
+    assert h["adaptive_mode"] in ("high", "medium", "low") and h["cpu_cores"]
+
+def test_provider_labels_honest():
+    labels = {p["name"]: p["label"] for p in providers.status()}
+    assert labels["ollama"] == "Free Local" and labels["lmstudio"] == "Free Local"
+    assert labels["groq"] == "Free Quota" and labels["openai"] == "Paid"
+    assert labels["anthropic"] == "Paid"
+
+def test_mock_when_no_key(monkeypatch):
+    for n in providers.PROVIDERS:
+        monkeypatch.setenv(f"{n.upper()}_API_KEY", "")
+    # local providers unreachable in test env -> mock, clearly labelled
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("LMSTUDIO_BASE_URL", "http://127.0.0.1:9/v1")
+    r = providers.chat("salam")
+    assert r["mock"] is True and "MOCK" in r["reply"]
+
+def test_permission_gate_and_audit():
+    aid = tools.request_tool("file_write", {"path": "t.txt", "content": "hi"})
+    assert store.get_approval(aid)["status"] == "pending"
+    out = tools.decide(aid, approve=True)
+    assert out["status"] == "executed"
+    assert any(a["event"] == "approval_executed" for a in store.list_audit())
+
+def test_reject_and_path_traversal():
+    # final audit: traversal / ghalat command approval se pehle hi reject
+    for tool, params in [("file_write", {"path": "../evil.txt", "content": "x"}),
+                         ("terminal", {"command": "rm -rf /"})]:
+        try:
+            tools.request_tool(tool, params); assert False
+        except PermissionError:
+            pass
+    aid3 = tools.request_tool("terminal", {"command": "echo ok"})
+    assert tools.decide(aid3, approve=False)["status"] == "rejected"
+
+def test_emergency_stop_blocks():
+    store.set_emergency_stop(True)
+    try:
+        try:
+            tools.request_tool("terminal", {"command": "echo ok"}); assert False
+        except PermissionError:
+            pass
+    finally:
+        store.set_emergency_stop(False)
+
+def test_api_endpoints():
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    c = TestClient(app)
+    assert c.get("/api/health").json()["app"] == "SENZO"
+    assert c.get("/").status_code == 200
+    assert len(c.get("/api/agents").json()["agents"]) == 4
+    r = c.post("/api/tools/request", json={"tool": "terminal", "params": {"command": "echo hi"}})
+    aid = r.json()["approval_id"]
+    assert c.post(f"/api/tools/decide/{aid}", json={"approve": True}).json()["status"] == "executed"
+
+def test_phase3_screen_permission_default_off():
+    from backend import desktop
+    desktop.set_screen_permission(False)
+    try:
+        desktop.capture_screen(); assert False, "permission ke baghair capture nahi hona chahiye"
+    except PermissionError:
+        pass
+
+def test_phase3_app_allowlist():
+    from backend import desktop
+    assert {a["name"] for a in desktop.list_apps()} >= {"chrome", "vscode"}
+    aid = tools.request_tool("app_launch", {"app": "evil_app"})
+    assert tools.decide(aid, approve=True)["status"] == "failed"
+
+def test_phase3_terminal_python_blocked():
+    try:
+        tools.request_tool("terminal", {"command": "python3 -c 'print(1)'"}); assert False
+    except PermissionError:
+        pass
+
+def test_phase3_provider_validate_no_key(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    # secrets file mein purani key ho sakti hai; env empty + store check
+    if not store.get_secret("groq"):
+        r = providers.validate_provider("groq")
+        assert r["status"] == "needs_key" and r["label"] == "Free Quota"
+
+def test_phase3_api():
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    c = TestClient(app)
+    assert c.get("/api/health").json()["phase"] == "4"
+    assert c.get("/api/voice/status").status_code == 200
+    assert c.get("/api/desktop/apps").status_code == 200
+    assert c.post("/api/screen/capture").status_code in (403, 503)
+    assert c.post("/api/chat", json={"message": "  "}).status_code == 400
+
+
+def test_phase31_settings_language_wizard():
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    c = TestClient(app)
+    r = c.post("/api/settings", json={"language": "ur", "setup_done": True, "provider": "groq"})
+    assert r.status_code == 200 and r.json()["language"] == "ur" and r.json()["setup_done"] is True
+    assert c.post("/api/settings", json={"language": "xx"}).status_code == 400
+    assert c.get("/api/settings").json()["provider"] == "groq"
+    html = c.get("/").text
+    for token in ("langsel", "wizard", "hi-IN", "ur-PK", "en-US", "hinglish", "Roman Urdu"):
+        assert token in html
+
+
+def test_hinglish_language():
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    c = TestClient(app)
+    r = c.post("/api/settings", json={"language": "hinglish", "setup_done": True})
+    assert r.status_code == 200 and r.json()["language"] == "hinglish"
+
+def test_gemini_default_model(monkeypatch):
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    assert providers.PROVIDERS["gemini"]["model"] == "gemini-flash-lite-latest"
+    assert providers.env_model("gemini") == "gemini-flash-lite-latest"
+    gemini = [p for p in providers.status() if p["name"] == "gemini"][0]
+    assert gemini["model"] == "gemini-flash-lite-latest" and gemini["label"] == "Free Quota"
+
+
+# --- Phase 4 computer control ---
+def test_phase4_dry_run_labelled_and_gated(monkeypatch):
+    from backend import control
+    monkeypatch.setenv("SENZO_CONTROL_DRY_RUN", "1")
+    control.set_permission(False)
+    aid = tools.request_tool("control_mouse_click", {"x": 10, "y": 10})
+    assert tools.decide(aid, approve=True)["status"] == "failed"  # permission OFF
+    control.set_permission(True)
+    try:
+        aid = tools.request_tool("control_mouse_click", {"x": 10, "y": 10})
+        out = tools.decide(aid, approve=True)
+        assert out["status"] == "executed" and "DRY-RUN" in out["result"]
+        assert any(a["event"] == "control_dry_run" for a in store.list_audit())
+        assert control.status()["mode"] == "dry-run"
+    finally:
+        control.set_permission(False)
+
+def test_phase4_validation_and_destructive():
+    from backend import control
+    for bad in [("mouse_click", {"x": -1, "y": 0}), ("key_press", {"key": "evil"}),
+                ("type_text", {"text": "x" * 501}), ("hotkey", {"keys": ["ctrl"]}),
+                ("mouse_scroll", {"amount": 0}), ("window_action", {"window": "explode"})]:
+        try:
+            control.validate(*bad); assert False, bad
+        except ValueError:
+            pass
+    # destructive: confirm ke baghair request hi reject
+    try:
+        tools.request_tool("control_window_action", {"window": "close"}); assert False
+    except ValueError as e:
+        assert "destructive" in str(e)
+    aid = tools.request_tool("control_window_action",
+                             {"window": "close", "confirm_destructive": True})
+    assert tools.decide(aid, approve=False)["status"] == "rejected"
+
+def test_phase4_emergency_stop_blocks_control(monkeypatch):
+    from backend import control
+    monkeypatch.setenv("SENZO_CONTROL_DRY_RUN", "1")
+    control.set_permission(True); store.set_emergency_stop(True)
+    try:
+        # final audit fix: emergency mein nayi request bhi reject hoti hai
+        try:
+            tools.request_tool("control_key_press", {"key": "enter"})
+            assert False, "emergency mein request nahi banni chahiye"
+        except PermissionError as e:
+            assert "Emergency stop" in str(e)
+    finally:
+        store.set_emergency_stop(False); control.set_permission(False)
+
+def test_final_audit_early_validation():
+    # ghalat terminal / traversal approval banne se pehle hi reject
+    for tool, params in [
+        ("terminal", {"command": "echo x; rm -rf /"}),
+        ("terminal", {"command": "python -c 'print(1)'"}),
+        ("file_write", {"path": "../evil.txt", "content": "x"}),
+        ("file_read", {"path": "../../etc/passwd"}),
+    ]:
+        try:
+            tools.request_tool(tool, params)
+            assert False, f"{tool} {params} reject hona chahiye tha"
+        except (PermissionError, ValueError):
+            pass
+
+def test_phase4_api(monkeypatch):
+    monkeypatch.setenv("SENZO_CONTROL_DRY_RUN", "1")
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    c = TestClient(app)
+    s = c.get("/api/control/status").json()
+    assert s["mode"] == "dry-run" and "DRY-RUN" in s["mode_label"]
+    assert c.post("/api/control/request",
+                  json={"action": "window_action", "params": {"window": "close"}}).status_code == 400
+    r = c.post("/api/control/request", json={"action": "mouse_move", "params": {"x": 5, "y": 5}})
+    assert r.status_code == 200 and r.json()["status"] == "pending"
+    html = c.get("/").text
+    for token in ("COMPUTER CONTROL", "ctlReq", "controlToggle", "ctl-confirm"):
+        assert token in html

@@ -1,0 +1,91 @@
+"""SQLite audit log, tasks, approvals, settings. Secrets in chmod-600 JSON, never returned."""
+import json, os, sqlite3, threading, time
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.environ.get("SENZO_DATA_DIR", os.path.join(BASE, "data"))
+os.makedirs(DATA, exist_ok=True)
+DB = os.path.join(DATA, "senzo.db")
+SECRETS = os.path.join(DATA, "secrets.json")
+_lock = threading.Lock()
+
+def _db():
+    c = sqlite3.connect(DB); c.row_factory = sqlite3.Row
+    c.executescript("""
+    CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, ts REAL, event TEXT, detail TEXT);
+    CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, ts REAL, kind TEXT, title TEXT, status TEXT, result TEXT);
+    CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, ts REAL, tool TEXT, params TEXT, status TEXT, result TEXT);
+    CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+    """)
+    return c
+
+def audit(event, detail=""):
+    with _lock, _db() as c:
+        c.execute("INSERT INTO audit(ts,event,detail) VALUES(?,?,?)", (time.time(), event, str(detail)[:2000]))
+
+def list_audit(limit=50):
+    with _db() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT ?", (limit,))]
+
+def add_task(kind, title, status, result=""):
+    with _lock, _db() as c:
+        cur = c.execute("INSERT INTO tasks(ts,kind,title,status,result) VALUES(?,?,?,?,?)",
+                        (time.time(), kind, title[:300], status, str(result)[:4000]))
+        return cur.lastrowid
+
+def list_tasks(limit=50):
+    with _db() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM tasks ORDER BY id DESC LIMIT ?", (limit,))]
+
+def create_approval(tool, params):
+    with _lock, _db() as c:
+        cur = c.execute("INSERT INTO approvals(ts,tool,params,status) VALUES(?,?,?,'pending')",
+                        (time.time(), tool, json.dumps(params)))
+        return cur.lastrowid
+
+def get_approval(aid):
+    with _db() as c:
+        r = c.execute("SELECT * FROM approvals WHERE id=?", (aid,)).fetchone()
+        return dict(r) if r else None
+
+def set_approval(aid, status, result=""):
+    with _lock, _db() as c:
+        c.execute("UPDATE approvals SET status=?, result=? WHERE id=?", (status, str(result)[:4000], aid))
+
+def list_approvals(limit=50):
+    with _db() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM approvals ORDER BY id DESC LIMIT ?", (limit,))]
+
+def get_setting(k, default=None):
+    with _db() as c:
+        r = c.execute("SELECT v FROM settings WHERE k=?", (k,)).fetchone()
+        return r["v"] if r else default
+
+def set_setting(k, v):
+    with _lock, _db() as c:
+        c.execute("INSERT OR REPLACE INTO settings(k,v) VALUES(?,?)", (k, str(v)))
+
+def emergency_stopped():
+    return get_setting("emergency_stop", "0") == "1"
+
+def set_emergency_stop(on):
+    set_setting("emergency_stop", "1" if on else "0")
+    audit("emergency_stop", "ON" if on else "OFF (resumed)")
+
+# --- secrets (API keys): stored locally, masked, never sent back ---
+def _load_secrets():
+    try:
+        with open(SECRETS) as f: return json.load(f)
+    except Exception:
+        return {}
+
+def set_secret(provider, key):
+    s = _load_secrets()
+    if key: s[provider] = key
+    else: s.pop(provider, None)
+    with open(SECRETS, "w") as f: json.dump(s, f)
+    try: os.chmod(SECRETS, 0o600)
+    except Exception: pass
+    audit("provider_key_updated", provider)
+
+def get_secret(provider):
+    return _load_secrets().get(provider) or os.environ.get(f"{provider.upper()}_API_KEY", "")

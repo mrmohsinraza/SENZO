@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SENZO",
+  "version": "0.3.0",
+  "identifier": "pk.senzo.ai",
+  "build": { "frontendDist": "../../frontend" },
+  "app": { "windows": [{ "title": "SENZO — Command Center", "width": 1400, "height": 900,
+             "url": "http://127.0.0.1:8765" }] },
+  "bundle": { "active": true, "targets": ["nsis", "msi"] }
+}

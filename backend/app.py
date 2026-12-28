@@ -1,0 +1,221 @@
+"""SENZO Phase 2 MVP — FastAPI backend, local only (127.0.0.1)."""
+import os
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from . import agents, control, desktop, hardware, providers, store, tools
+
+# tiny .env loader (no extra dependency)
+_env = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+if os.path.exists(_env):
+    for line in open(_env, encoding="utf-8"):
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1); os.environ.setdefault(k.strip(), v.strip())
+
+app = FastAPI(title="SENZO AI", version="0.4.0")
+FRONTEND = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "index.html")
+
+class ChatIn(BaseModel):
+    message: str
+    provider: str | None = None
+    model: str | None = None
+
+class KeyIn(BaseModel):
+    provider: str
+    key: str = ""
+
+class ToolIn(BaseModel):
+    tool: str
+    params: dict = {}
+
+class DecideIn(BaseModel):
+    approve: bool
+
+@app.get("/")
+def home():
+    return FileResponse(FRONTEND)
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "app": "SENZO", "phase": "4",
+            "emergency_stop": store.emergency_stopped()}
+
+@app.get("/api/hardware")
+def hw():
+    return hardware.detect()
+
+@app.get("/api/providers")
+def provs():
+    return {"providers": providers.status(), "fallback_chain": providers.fallback_chain()}
+
+@app.post("/api/providers/key")
+def set_key(body: KeyIn):
+    if body.provider not in providers.PROVIDERS:
+        raise HTTPException(400, "Unknown provider")
+    store.set_secret(body.provider, body.key.strip())
+    return {"ok": True, "provider": body.provider, "configured": bool(body.key.strip())}
+
+@app.post("/api/chat")
+def chat(body: ChatIn):
+    if not body.message.strip():
+        raise HTTPException(400, "Message khaali hai.")
+    if store.emergency_stopped():
+        raise HTTPException(423, "Emergency stop ON hai.")
+    agents.set_state("architect", "working", body.message)
+    result = providers.chat(body.message, body.provider, body.model)
+    steps = agents.run_pipeline(body.message)
+    store.add_task("chat", body.message, "done" if not result["mock"] else "mock", result["reply"])
+    return {**result, "agent_steps": steps}
+
+@app.get("/api/agents")
+def agent_monitor():
+    return {"agents": agents.monitor()}
+
+@app.post("/api/tools/request")
+def tool_request(body: ToolIn):
+    try:
+        aid = tools.request_tool(body.tool, body.params)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    return {"approval_id": aid, "status": "pending",
+            "note": "Approval ke baghair kuch execute nahi hoga."}
+
+@app.post("/api/tools/decide/{aid}")
+def tool_decide(aid: int, body: DecideIn):
+    try:
+        return tools.decide(aid, body.approve)
+    except KeyError:
+        raise HTTPException(404, "Approval nahi mila")
+    except Exception as e:
+        raise HTTPException(400, str(e))
+
+@app.get("/api/approvals")
+def approvals():
+    return {"approvals": store.list_approvals()}
+
+@app.post("/api/emergency-stop")
+def estop():
+    store.set_emergency_stop(True)
+    return {"emergency_stop": True}
+
+@app.post("/api/emergency-resume")
+def eresume():
+    store.set_emergency_stop(False)
+    return {"emergency_stop": False}
+
+@app.get("/api/audit")
+def audit():
+    return {"audit": store.list_audit()}
+
+@app.get("/api/tasks")
+def tasks():
+    return {"tasks": store.list_tasks()}
+
+
+class ScreenPermIn(BaseModel):
+    on: bool
+
+class VoiceIn(BaseModel):
+    text: str
+
+@app.post("/api/providers/{name}/validate")
+def validate(name: str):
+    try:
+        return providers.validate_provider(name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+@app.get("/api/desktop/apps")
+def desktop_apps():
+    return {"apps": desktop.list_apps(), "note": "Launch approval ke baad hota hai: POST /api/tools/request {tool:app_launch, params:{app:chrome}}"}
+
+@app.get("/api/screen/permission")
+def screen_perm():
+    return {"screen_permission": desktop.screen_permission()}
+
+@app.post("/api/screen/permission")
+def screen_perm_set(body: ScreenPermIn):
+    return {"screen_permission": desktop.set_screen_permission(body.on)}
+
+@app.post("/api/screen/capture")
+def screen_capture():
+    try:
+        return desktop.capture_screen()
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+
+@app.get("/api/voice/status")
+def voice_status():
+    return desktop.voice_status()
+
+@app.post("/api/voice/transcript")
+def voice_transcript(body: VoiceIn):
+    """Browser STT se aaya transcript -> wahi chat pipeline, jawab TTS ke liye wapas."""
+    return chat(ChatIn(message=body.text))
+
+@app.post("/api/voice/speak")
+def voice_speak(body: VoiceIn):
+    """Backend TTS hook: abhi browser speechSynthesis bolta hai; Piper baad mein yahan lagega."""
+    store.audit("voice_speak", body.text[:120])
+    return {"speak": body.text, "engine": "browser-speechSynthesis",
+            "note": "Local Piper TTS optional hai, desktop/README dekho."}
+
+
+class SettingsIn(BaseModel):
+    language: str | None = None
+    setup_done: bool | None = None
+    provider: str | None = None
+
+@app.get("/api/settings")
+def get_settings():
+    return {"language": store.get_setting("language", "en"),
+            "setup_done": store.get_setting("setup_done", "0") == "1",
+            "provider": store.get_setting("provider", "")}
+
+@app.post("/api/settings")
+def set_settings(body: SettingsIn):
+    if body.language is not None:
+        if body.language not in ("en", "ur", "hi", "hinglish"):
+            raise HTTPException(400, "Language en, ur, hi ya hinglish ho sakti hai.")
+        store.set_setting("language", body.language)
+        store.audit("language_changed", body.language)
+    if body.setup_done is not None:
+        store.set_setting("setup_done", "1" if body.setup_done else "0")
+        store.audit("setup_wizard", "done" if body.setup_done else "reset")
+    if body.provider is not None:
+        if body.provider and body.provider not in providers.PROVIDERS:
+            raise HTTPException(400, "Unknown provider")
+        store.set_setting("provider", body.provider)
+    return get_settings()
+
+
+# --- Phase 4 computer control ---
+class ControlPermIn(BaseModel):
+    on: bool
+
+class ControlIn(BaseModel):
+    action: str
+    params: dict = {}
+
+@app.get("/api/control/status")
+def control_status():
+    return control.status()
+
+@app.post("/api/control/permission")
+def control_perm_set(body: ControlPermIn):
+    return {"control_permission": control.set_permission(body.on), **control.status()}
+
+@app.post("/api/control/request")
+def control_request(body: ControlIn):
+    """Approval gate: yahan sirf request banti hai, execute approval ke baad."""
+    try:
+        aid = tools.request_tool("control_" + body.action, body.params)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    return {"approval_id": aid, "status": "pending",
+            "destructive": control.is_destructive(body.action, body.params),
+            "mode": control.status()["mode"],
+            "note": "Approval ke baghair kuch execute nahi hoga."}

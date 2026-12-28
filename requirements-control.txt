@@ -1,0 +1,3 @@
+# Phase 4 asal mouse/keyboard control ke liye (optional).
+# Bina is ke SENZO clearly labelled DRY-RUN simulation mein chalta hai.
+pyautogui>=0.9.54

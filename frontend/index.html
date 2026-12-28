@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SENZO — Command Center</title>
+<style>
+:root{--bg:#020608;--panel:rgba(10,18,24,.72);--panel2:rgba(13,24,32,.86);--line:rgba(125,211,252,.16);--line2:rgba(56,189,248,.42);
+--cyan:#22d3ee;--cyan2:#38bdf8;--txt:#eef7fb;--mut:#8fa8b5;--dim:#5f7684;--ok:#34d399;--amber:#fbbf24;--bad:#fb4d6d;
+--ease:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;color:var(--txt);overflow:hidden;background:
+ radial-gradient(900px 560px at 50% 34%,rgba(14,116,233,.20),transparent 62%),
+ radial-gradient(700px 420px at 88% 0%,rgba(34,211,238,.10),transparent 60%),
+ radial-gradient(600px 500px at 0% 100%,rgba(2,132,199,.12),transparent 60%),var(--bg);
+ font:14px/1.5 "Segoe UI",system-ui,Roboto,"Noto Nastaliq Urdu","Noto Sans Devanagari",sans-serif}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.55;
+ background:radial-gradient(1px 1px at 12% 22%,rgba(186,230,253,.7),transparent 60%),radial-gradient(1px 1px at 78% 16%,rgba(186,230,253,.6),transparent 60%),
+ radial-gradient(1.5px 1.5px at 62% 72%,rgba(125,211,252,.5),transparent 60%),radial-gradient(1px 1px at 32% 84%,rgba(186,230,253,.5),transparent 60%),
+ radial-gradient(1px 1px at 92% 58%,rgba(186,230,253,.45),transparent 60%),radial-gradient(1px 1px at 44% 10%,rgba(186,230,253,.5),transparent 60%)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:active{transform:scale(.97)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:rgba(56,189,248,.35);border-radius:99px}
+/* ===== top bar ===== */
+header{height:64px;display:flex;align-items:center;gap:18px;padding:0 18px;border-bottom:1px solid var(--line);
+ background:rgba(3,8,12,.72);backdrop-filter:blur(16px);position:relative;z-index:30}
+.brand{display:flex;align-items:center;gap:12px;min-width:178px}
+.logo-mark{width:38px;height:38px;border:1.5px solid var(--line2);border-radius:50%;display:grid;place-items:center;
+ color:var(--cyan);font-weight:300;font-size:20px;box-shadow:0 0 18px rgba(34,211,238,.25),inset 0 0 12px rgba(34,211,238,.18)}
+.brand h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.42em}
+.brand small{display:block;font-size:8.5px;letter-spacing:.34em;color:var(--mut);margin-top:1px}
+.concept{font-size:9px;letter-spacing:.14em;color:var(--cyan);border:1px solid var(--line2);border-radius:99px;padding:2px 8px;margin-top:3px;display:inline-block}
+nav{display:flex;gap:4px;margin-inline:auto}
+nav button{padding:8px 13px;color:var(--mut);font-size:13.5px;border-bottom:2px solid transparent;transition:color .18s var(--ease)}
+nav button:hover{color:var(--txt)}nav button.on{color:#fff;border-bottom-color:var(--cyan);text-shadow:0 0 14px rgba(34,211,238,.7)}
+.search{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:9px;padding:7px 11px;min-width:170px}
+.search input{flex:1;background:none;border:0;color:var(--txt);font-size:13px;min-width:0}.search input:focus{outline:none}
+.search kbd{color:var(--dim);font-size:11px;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.icon-btn{position:relative;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;color:var(--mut);font-size:17px;transition:background .18s,color .18s}
+.icon-btn:hover{background:rgba(56,189,248,.12);color:#fff}
+.icon-btn .badge{position:absolute;top:4px;inset-inline-end:4px;min-width:15px;height:15px;border-radius:99px;background:var(--cyan);
+ color:#02222b;font-size:9.5px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.clockbox{text-align:end;line-height:1.25}.clockbox b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.clockbox span{display:block;font-size:11px;color:var(--mut)}
+.profile{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:12px;transition:background .18s}
+.profile:hover{background:rgba(56,189,248,.10)}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#03222e;
+ background:radial-gradient(circle at 35% 30%,#bae6fd,#22d3ee 55%,#0369a1);box-shadow:0 0 14px rgba(34,211,238,.4)}
+.profile b{font-size:13px;display:block;text-align:start}.profile span{font-size:11px;color:var(--mut);display:block;text-align:start}
+#langsel{background:#07141d;color:var(--txt);border:1px solid var(--line2);border-radius:99px;padding:7px 11px;font-weight:700;cursor:pointer;font-size:12.5px}
+#estop{background:linear-gradient(135deg,#fb4d6d,#be123c);color:#fff;padding:9px 14px;border-radius:10px;font-weight:800;font-size:12px;
+ box-shadow:0 0 18px rgba(251,77,109,.35);transition:filter .18s}#estop:hover{filter:brightness(1.15)}
+/* ===== layout ===== */
+.shell{display:grid;grid-template-columns:52px 318px 1fr 348px;gap:14px;height:calc(100vh - 64px);padding:14px 16px 12px;position:relative;z-index:2}
+.rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:6px}
+.rail button{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;color:var(--mut);font-size:17px;transition:all .18s var(--ease)}
+.rail button:hover{color:#fff;background:rgba(56,189,248,.12)}
+.rail button.on{color:var(--cyan);background:rgba(34,211,238,.13);box-shadow:inset 2px 0 0 var(--cyan),0 0 16px rgba(34,211,238,.22)}
+.rail .sp{flex:1}
+.col{display:flex;flex-direction:column;gap:14px;min-height:0;overflow-y:auto;padding-inline-end:2px}
+.panel{background:linear-gradient(165deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:15px 16px;
+ backdrop-filter:blur(16px);box-shadow:0 18px 44px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05)}
+.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.panel-head h3{margin:0;font-size:11px;letter-spacing:.26em;color:#c7dbe6;font-weight:700}
+.link{color:var(--cyan);font-size:12.5px;padding:2px 4px}.link:hover{text-decoration:underline}
+/* providers */
+.prov{display:flex;gap:12px;align-items:center;width:100%;text-align:start;padding:10px 11px;border:1px solid transparent;border-radius:13px;transition:all .18s var(--ease)}
+.prov:hover{background:rgba(56,189,248,.07);border-color:var(--line)}
+.prov.sel{background:rgba(34,211,238,.09);border-color:var(--line2);box-shadow:0 0 18px rgba(34,211,238,.14)}
+.picon{width:42px;height:42px;flex:0 0 42px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:16px;
+ background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.prov b{font-size:14px;display:block}.prov .model{font-size:12px;color:var(--mut);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.prov .meta{margin-inline-start:auto;text-align:end;font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.online{color:var(--ok)}.online i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-inline-end:5px;box-shadow:0 0 8px var(--ok)}
+.offline{color:var(--dim)}.offline i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dim);margin-inline-end:5px}
+.tag{font-size:10px;padding:1px 7px;border-radius:99px;border:1px solid var(--line2);color:var(--cyan);white-space:nowrap}
+.tag.paid{border-color:rgba(251,191,36,.55);color:var(--amber)}
+.prov-tools{display:none;gap:7px;padding:4px 11px 12px 65px}
+.prov-tools.open{display:flex;flex-wrap:wrap}
+.prov-tools input{flex:1;min-width:120px;background:#050f16;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px}
+.btn{background:linear-gradient(135deg,var(--cyan),#0284c7);color:#02222e;border-radius:9px;padding:8px 15px;font-weight:800;font-size:12.5px;transition:filter .18s}
+.btn:hover{filter:brightness(1.14)}
+.ghost{background:rgba(34,211,238,.06);color:var(--cyan);border:1px solid var(--line);border-radius:9px;padding:7px 12px;font-size:12.5px;transition:background .18s}
+.ghost:hover{background:rgba(34,211,238,.16)}.ghost:disabled{opacity:.38;cursor:not-allowed}
+.add-prov{display:flex;align-items:center;gap:12px;width:100%;padding:11px;color:var(--mut);border-radius:13px;transition:all .18s;text-align:start}
+.add-prov:hover{background:rgba(56,189,248,.07);color:#fff}
+.add-prov .plus{width:34px;height:34px;border:1.5px dashed var(--dim);border-radius:50%;display:grid;place-items:center;font-size:17px}
+/* system */
+.sys-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sys-card{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.sys-card span{font-size:11.5px;color:var(--mut);display:block}
+.sys-card b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.sys-card .sub{font-size:11px;color:var(--ok)}
+.spark{width:100%;height:22px;display:block;margin:4px 0 2px}
+/* center */
+.center{display:flex;flex-direction:column;align-items:center;min-height:0;position:relative;padding-top:2px}
+.listening{font-size:11px;letter-spacing:.42em;color:#bae6fd;display:flex;align-items:center;gap:9px}
+.listening i{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+.orb-stage{position:relative;width:min(640px,96%);aspect-ratio:1.28;flex:0 1 auto}
+canvas#orb{width:100%;height:100%;display:block;filter:drop-shadow(0 0 34px rgba(14,165,233,.35))}
+.orb-tag{position:absolute;font-size:10px;letter-spacing:.18em;color:var(--mut);background:rgba(6,14,20,.72);
+ border:1px solid var(--line);border-radius:7px;padding:4px 9px;backdrop-filter:blur(8px)}
+.orb-tag b{color:#bae6fd;font-weight:600}
+.center h2{margin:2px 0 0;font-size:44px;font-weight:300;letter-spacing:.06em;text-shadow:0 0 30px rgba(56,189,248,.45)}
+.center .hello{color:var(--mut);margin:3px 0 12px;font-size:14.5px}
+.chips{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-bottom:13px}
+.chip{display:flex;align-items:center;gap:7px;background:rgba(10,20,28,.72);border:1px solid var(--line);color:#d7e9f2;
+ border-radius:99px;padding:8px 16px;font-size:13px;transition:all .18s var(--ease)}
+.chip:hover{border-color:var(--line2);background:rgba(34,211,238,.12);transform:translateY(-1px)}
+#chatlog{width:min(760px,100%);flex:1;min-height:0;overflow-y:auto;display:none;flex-direction:column;gap:8px;padding:4px 6px 10px}
+#chatlog.show{display:flex}
+.msg{padding:10px 14px;border-radius:15px;max-width:86%;white-space:pre-wrap;word-break:break-word;font-size:13.5px;animation:rise .3s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.me{align-self:flex-end;background:linear-gradient(135deg,rgba(3,105,161,.85),rgba(8,47,73,.9));border:1px solid var(--line2)}
+.senzo{align-self:flex-start;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+[dir=rtl] .me{align-self:flex-start}[dir=rtl] .senzo{align-self:flex-end}
+.composer{width:min(760px,100%);display:flex;align-items:center;gap:9px;background:rgba(6,15,22,.86);border:1px solid var(--line2);
+ border-radius:99px;padding:8px 9px 8px 14px;box-shadow:0 0 26px rgba(34,211,238,.20),inset 0 0 18px rgba(14,116,233,.10);backdrop-filter:blur(14px)}
+.composer input{flex:1;background:none;border:0;color:var(--txt);font-size:14.5px;min-width:0}
+.composer input:focus{outline:none}
+.round{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;color:var(--mut);font-size:16px;transition:all .18s}
+.round:hover{background:rgba(56,189,248,.14);color:#fff}
+.round.bordered{border:1px solid var(--line)}
+.send{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;font-size:18px;color:#02222e;font-weight:900;
+ background:radial-gradient(circle at 35% 30%,#a5f3fc,var(--cyan) 60%,#0284c7);box-shadow:0 0 20px rgba(34,211,238,.55);transition:filter .18s}
+.send:hover{filter:brightness(1.15)}
+.hints{width:min(760px,100%);display:flex;gap:18px;align-items:center;color:var(--dim);font-size:11.5px;padding:9px 8px 0;flex-wrap:wrap}
+.hints button{color:var(--dim);font-size:11.5px;padding:2px}.hints button:hover{color:var(--cyan)}
+.hints .route{margin-inline-start:auto;display:flex;align-items:center;gap:7px}
+.hints select{background:#07141d;color:#c7dbe6;border:1px solid var(--line);border-radius:8px;padding:4px 7px;font-size:11.5px}
+#status{color:var(--cyan);font-size:12.5px;min-height:19px;margin-top:5px;text-align:center}
+/* right */
+.agent{display:flex;align-items:center;gap:12px;padding:9px 2px}
+.agent+.agent{border-top:1px solid rgba(125,211,252,.07)}
+.aicon{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;font-size:16px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.agent b{font-size:13.5px;display:block}.agent span{font-size:11.5px;color:var(--mut)}
+.agent .st{margin-inline-start:auto;text-align:end;font-size:11.5px}
+.bar{width:96px;height:4px;border-radius:99px;background:rgba(255,255,255,.10);margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0284c7,var(--cyan));transition:width .6s var(--ease)}
+.task{display:flex;align-items:center;gap:11px;padding:8px 2px;font-size:13px}
+.task+.task{border-top:1px solid rgba(125,211,252,.06)}
+.task .box{width:19px;height:19px;flex:0 0 19px;border-radius:6px;border:1.5px solid var(--dim);display:grid;place-items:center;color:#02222e;font-size:12px;font-weight:900;transition:all .18s}
+.task.done .box{background:var(--cyan);border-color:var(--cyan)}
+.task.done .t{color:var(--dim);text-decoration:line-through}
+.task .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prio{font-size:10.5px;padding:2px 9px;border-radius:99px;border:1px solid}
+.prio.High{color:#fda4af;border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.10)}
+.prio.Medium{color:var(--amber);border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)}
+.prio.Low{color:var(--mut);border-color:var(--line)}
+.task time{color:var(--dim);font-size:11.5px;font-variant-numeric:tabular-nums}
+.progress-row{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:12px;margin-top:10px}
+.progress-row .bar{flex:1;width:auto}
+.act-item{display:flex;gap:12px;padding:7px 2px;font-size:12.5px;color:#c7dbe6}
+.act-item i{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--dim);margin-top:6px}
+.act-item:first-child i{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.act-item time{margin-inline-start:auto;color:var(--dim);font-size:11px;white-space:nowrap}
+.appr{border:1px solid rgba(251,191,36,.55);background:rgba(251,191,36,.06);border-radius:13px;padding:11px;margin-bottom:9px;font-size:12.5px}
+.appr .row{display:flex;gap:8px;margin-top:9px}
+.empty{color:var(--dim);font-size:12.5px}
+/* footer strip */
+footer{position:fixed;bottom:0;inset-inline:0;height:0;z-index:1;pointer-events:none}
+/* modal / drawer */
+.overlay{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(1,5,8,.78);backdrop-filter:blur(10px)}
+.overlay.open{display:flex}
+.modal{width:min(620px,100%);max-height:88vh;overflow-y:auto;background:linear-gradient(165deg,rgba(16,30,42,.97),rgba(6,13,19,.98));
+ border:1px solid var(--line2);border-radius:20px;padding:24px;box-shadow:0 30px 90px rgba(0,0,0,.7),0 0 44px rgba(34,211,238,.14);animation:rise .32s var(--ease) both}
+.modal h2{margin:0 0 4px;font-size:20px;font-weight:600;letter-spacing:.04em}
+.modal .sub{color:var(--mut);font-size:13px;margin:0 0 16px}
+.modal .x{float:inline-end}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:9px 2px;border-bottom:1px solid rgba(125,211,252,.08);font-size:13px}
+.kv span{color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big-btn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:start;background:rgba(255,255,255,.04);
+ border:1px solid var(--line);border-radius:14px;padding:14px;transition:all .18s var(--ease)}
+.big-btn:hover{border-color:var(--line2);background:rgba(34,211,238,.09);transform:translateY(-1px)}
+.big-btn b{font-size:14px}.big-btn span{font-size:12px;color:var(--mut)}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 2px;border-bottom:1px solid rgba(125,211,252,.08)}
+.toggle-row b{font-size:13.5px;display:block}.toggle-row span{font-size:12px;color:var(--mut)}
+.switch{width:48px;height:27px;flex:0 0 48px;border-radius:99px;background:rgba(255,255,255,.12);position:relative;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:21px;height:21px;border-radius:50%;background:#cbd5e1;transition:all .2s var(--ease)}
+.switch.on{background:linear-gradient(90deg,#0284c7,var(--cyan))}
+.switch.on::after{transform:translateX(21px);background:#fff}
+[dir=rtl] .switch.on::after{transform:translateX(-21px)}
+.modal input[type=text],.modal input[type=password],.modal select{width:100%;background:#050f16;color:var(--txt);
+ border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0 12px}
+.modal label{font-size:12.5px;color:var(--mut)}
+.list-item{padding:8px 2px;border-bottom:1px solid rgba(125,211,252,.07);font-size:12.5px;color:#c7dbe6}
+.list-item time{color:var(--dim);font-size:11px}
+#screenimg{max-width:100%;border-radius:12px;margin-top:10px;display:none;border:1px solid var(--line)}
+/* wizard */
+.wiz-orb{width:86px;height:86px;margin:4px auto 10px;border-radius:50%;
+ background:radial-gradient(circle at 38% 32%,#e0fbff,var(--cyan) 36%,#0369a1 68%,rgba(2,40,70,.2) 82%);box-shadow:0 0 44px rgba(34,211,238,.55)}
+.wiz-dots{display:flex;gap:8px;justify-content:center;margin:15px 0}
+.wiz-dots i{width:26px;height:5px;border-radius:99px;background:rgba(255,255,255,.16)}
+.wiz-dots i.on{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.lang-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:8px 0}
+.lang-btn{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:15px;padding:15px 8px;font-size:16px;font-weight:700;transition:all .18s}
+.lang-btn small{display:block;color:var(--mut);font-weight:500;font-size:12px;margin-top:3px}
+.lang-btn.sel{border-color:var(--cyan);background:rgba(34,211,238,.14);box-shadow:0 0 20px rgba(34,211,238,.28)}
+.wiz-actions{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+#toast{position:fixed;bottom:22px;inset-inline-start:50%;transform:translate(-50%,16px);z-index:90;background:rgba(8,20,29,.95);
+ border:1px solid var(--line2);color:var(--txt);border-radius:12px;padding:11px 18px;font-size:13px;opacity:0;pointer-events:none;
+ transition:all .3s var(--ease);box-shadow:0 16px 44px rgba(0,0,0,.55);max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:1280px){.shell{grid-template-columns:52px 280px 1fr 310px}nav button{padding:8px 8px}.search{min-width:150px}}
+@media(max-width:1020px){body{overflow:auto}.shell{grid-template-columns:minmax(0,1fr);height:auto}.rail{flex-direction:row;justify-content:center;flex-wrap:wrap}
+ .shell>*{min-width:0}.col{overflow:visible}.center{order:-1}nav{display:none}.brand{min-width:0}.clockbox{display:none}}
+@media(max-width:640px){header{flex-wrap:wrap;height:auto;padding:10px 12px;row-gap:8px}
+ .search{display:none}.profile span:not(.avatar){display:none}.brand h1{font-size:19px}
+ #estop{padding:9px 12px;font-size:11px}#langsel{max-width:128px}.orb-tag{display:none}
+ .center h2{font-size:38px}.hello{padding:0 14px;text-align:center}.composer{margin:0 10px}
+ #chatlog{padding:0 10px}.shell{padding:10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header>
+ <div class="brand"><div class="logo-mark">S</div><div><h1>SENZO</h1><small data-i18n="tagline">COMMAND CENTER</small><span class="concept">● DESIGN 01</span></div></div>
+ <nav id="topnav"></nav>
+ <div class="search"><span>⌕</span><input id="cmdsearch" data-i18n-ph="searchPh" placeholder="Search or command…" onkeydown="if(event.key==='Enter')runSearch()"><kbd>⌘K</kbd></div>
+ <button class="icon-btn" id="bell" onclick="openPanel('approvals')" aria-label="Approvals">🔔<span class="badge" id="bellbadge" style="display:none">0</span></button>
+ <div class="clockbox"><b id="clock">--:--</b><span id="dateline"></span></div>
+ <select id="langsel" aria-label="Language" onchange="setLang(this.value)">
+  <option value="en">🌐 English</option><option value="ur">🌐 اردو</option><option value="hi">🌐 हिन्दी</option><option value="hinglish">🌐 Hinglish</option>
+ </select>
+ <button id="estop" onclick="estop()">■ <span data-i18n="estop">EMERGENCY STOP</span></button>
+ <button class="profile" onclick="openPanel('profile')"><span class="avatar">M</span><span><b>Mohsin Raza</b><span data-i18n="owner">Owner</span></span><span style="color:var(--mut)">⌄</span></button>
+</header>
+
+<div class="shell">
+ <div class="rail" id="rail"></div>
+
+ <div class="col">
+  <section class="panel">
+   <div class="panel-head"><h3 data-i18n="providers">PROVIDERS</h3><button class="link" onclick="openPanel('providers')"><span data-i18n="manageAll">Manage all</span> →</button></div>
+   <div id="providers"></div>
+   <button class="add-prov" onclick="openPanel('providers')"><span class="plus">+</span><span data-i18n="addProvider">Add Provider</span></button>
+  </section>
+  <section class="panel">
+   <div class="panel-head"><h3>∿ <span data-i18n="systemStatus">SYSTEM STATUS</span></h3><button class="link" onclick="refresh(true)" data-i18n="refresh">Refresh</button></div>
+   <div class="sys-grid" id="sysgrid"></div>
+   <p class="empty" id="sysnote" style="margin:11px 0 0"></p>
+  </section>
+ </div>
+
+ <section class="center">
+  <div class="listening"><i></i><span id="listenlabel" data-i18n="listening">LISTENING</span></div>
+  <div class="orb-stage">
+   <canvas id="orb" width="900" height="700"></canvas>
+   <span class="orb-tag" style="top:16%;inset-inline-end:2%"><b>VOICE</b> · 48kHz</span>
+   <span class="orb-tag" style="top:40%;inset-inline-start:0" data-i18n="ambient">AMBIENT</span>
+   <span class="orb-tag" style="bottom:9%;inset-inline-end:4%"><b>NEURAL CORE</b><br>v3.2</span>
+  </div>
+  <h2>SENZO</h2>
+  <p class="hello" data-i18n="hello">How can I assist you today, Mohsin?</p>
+  <div class="chips" id="chips"></div>
+  <div id="chatlog" aria-live="polite"></div>
+  <div class="composer">
+   <button class="round bordered" onclick="openPanel('workflows')" aria-label="Tools">+</button>
+   <input id="msg" data-i18n-ph="askPh" placeholder="Ask SENZO anything… or give a command" onkeydown="if(event.key==='Enter')send()">
+   <button class="round" id="mic" onclick="micToggle()" aria-label="Voice">🎙</button>
+   <button class="round" id="wavebtn" onclick="wakeToggle()" aria-label="Wake word">∿</button>
+   <button class="send" onclick="send()" aria-label="Send">↑</button>
+  </div>
+  <div class="hints">
+   <button onclick="document.getElementById('msg').focus()">↵ <span data-i18n="hintEnter">Enter to send</span></button>
+   <button onclick="openPanel('workflows')">/ <span data-i18n="hintCmd">Commands</span></button>
+   <button onclick="openPanel('agents')">@ <span data-i18n="hintAgent">Mention agent</span></button>
+   <span class="route"><select id="provsel" aria-label="Provider"></select><span>·</span><button onclick="openPanel('providers')" data-i18n="autoRoute">Auto-route ⌄</button></span>
+  </div>
+  <div id="status"></div>
+ </section>
+
+ <div class="col">
+  <section class="panel">
+   <div class="panel-head"><h3 data-i18n="agents">AGENTS</h3><button class="link" onclick="openPanel('agents')"><span data-i18n="viewAll">View all</span> →</button></div>
+   <div id="agents"></div>
+  </section>
+  <section class="panel">
+   <div class="panel-head"><h3 data-i18n="tasks">TASKS</h3><span><button class="link" onclick="openPanel('tasks')" data-i18n="today">Today</button>
+   <button class="icon-btn" style="width:28px;height:28px" onclick="addTaskPrompt()" aria-label="Add task">+</button></span></div>
+   <div id="tasklist"></div>
+   <div class="progress-row"><span id="taskcount"></span><span class="bar"><i id="taskbar"></i></span><span id="taskpct"></span></div>
+  </section>
+  <section class="panel">
+   <div class="panel-head"><h3 data-i18n="activity">ACTIVITY</h3><button class="link" onclick="openPanel('audit')">● <span data-i18n="live">Live</span></button></div>
+   <div id="activity"></div>
+  </section>
+ </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this)closePanel()">
+ <div class="modal" role="dialog" aria-modal="true">
+  <button class="icon-btn x" onclick="closePanel()" aria-label="Close">✕</button>
+  <h2 id="modal-title"></h2><p class="sub" id="modal-sub"></p>
+  <div id="modal-body"></div>
+ </div>
+</div>
+
+<div class="overlay" id="wizard">
+ <div class="modal" style="width:min(560px,100%);text-align:center" role="dialog" aria-modal="true">
+  <div class="wiz-orb"></div>
+  <h2 id="wiz-title">Welcome to SENZO</h2>
+  <p class="sub" id="wiz-sub"></p>
+  <div class="wiz-dots"><i id="wd1" class="on"></i><i id="wd2"></i><i id="wd3"></i></div>
+  <div id="wiz-step1"><div class="lang-grid">
+   <button class="lang-btn" data-lang="en" onclick="wizLang('en')">English<small>English</small></button>
+   <button class="lang-btn" data-lang="ur" onclick="wizLang('ur')">اردو<small>Urdu</small></button>
+   <button class="lang-btn" data-lang="hi" onclick="wizLang('hi')">हिन्दी<small>Hindi</small></button>
+   <button class="lang-btn" data-lang="hinglish" onclick="wizLang('hinglish')">Hinglish<small>Roman Urdu</small></button>
+  </div></div>
+  <div id="wiz-step2" style="display:none;text-align:start">
+   <label data-i18n="wizProvider">Choose AI provider</label>
+   <select id="wiz-prov"></select>
+   <label data-i18n="wizKey">API key (leave empty for free local)</label>
+   <input id="wiz-key" type="password" placeholder="API key">
+   <div id="wiz-result" class="empty"></div>
+  </div>
+  <div id="wiz-step3" style="display:none"><p id="wiz-done"></p></div>
+  <div class="wiz-actions">
+   <button class="ghost" id="wiz-back" onclick="wizGo(-1)" style="display:none"></button>
+   <button class="ghost" id="wiz-skip" onclick="wizSkip()"></button>
+   <button class="ghost" id="wiz-test" onclick="wizTest()" style="display:none"></button>
+   <button class="btn" id="wiz-next" onclick="wizGo(1)"></button>
+  </div>
+ </div>
+</div>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+let lang='en',speaking=false,speakOn=true,wakeOn=false,recog=null,screenOn=false,emergency=false,wizStep=1;
+let provCache=[],agentCache=[],auditCache=[],taskCache=[],approvalCache=[],hwCache=null,openProv=null,activeView='overview';
+const VOICE={en:'en-US',ur:'ur-PK',hi:'hi-IN',hinglish:'ur-PK'};
+const I18N={
+en:{tagline:'COMMAND CENTER',owner:'Owner',estop:'EMERGENCY STOP',resume:'RESUME SENZO',searchPh:'Search or command…',
+ nav:['Overview','Agents','Providers','Workflows','Memory','Analytics','Settings'],
+ providers:'PROVIDERS',manageAll:'Manage all',addProvider:'Add Provider',systemStatus:'SYSTEM STATUS',refresh:'Refresh',
+ listening:'LISTENING',ambient:'AMBIENT',hello:'How can I assist you today, Mohsin?',
+ chips:[['▤','Summarize','Summarize what SENZO can do for me'],['⌕','Research','Research a topic for me'],['✎','Create','Create something new for me'],['⚡','Automate','Automate a task for me'],['∿','Analyze','Analyze my system status']],
+ askPh:'Ask SENZO anything… or give a command',hintEnter:'Enter to send',hintCmd:'Commands',hintAgent:'Mention agent',autoRoute:'Auto-route ⌄',
+ agents:'AGENTS',viewAll:'View all',tasks:'TASKS',today:'Today',activity:'ACTIVITY',live:'Live',
+ ready:'SENZO ready hai. Type karo ya bolo.',thinking:'SENZO soch raha hai…',mock:'MOCK MODE — asal jawab ke liye provider connect karo',
+ online:'Online',offline:'No key',configured:'configured',noKey:'key nahi hai',save:'Save',test:'Test',auto:'Auto (fallback)',
+ approve:'Approve',reject:'Reject',noPending:'Koi approval pending nahi.',noActivity:'Abhi koi activity nahi.',
+ approvalAsked:id=>'Approval manga gaya #'+id+' — bell ya Approvals panel se approve/reject karo.',
+ stopped:'EMERGENCY STOP ON — sab execution ruk gaya.',resumed:'SENZO dobara chal para.',
+ micNo:'Voice ke liye Chrome ya Edge chahiye.',micFail:'Awaz sunai nahi di, dobara try karo.',wakeOn:'Wake word ON — "SENZO" bolo',wakeOff:'Wake word OFF',
+ completed:(a,b)=>a+' of '+b+' completed',addTask:'Naya task likho:',taskAdded:'Task add ho gaya.',
+ wizTitle:'Welcome to SENZO',wizSub1:'First, choose your language. You can change it anytime from the top.',
+ wizSub2:'Now pick an AI provider. Free options are labelled clearly.',wizSub3:'All set. SENZO is yours to command.',
+ wizProvider:'Choose AI provider',wizKey:'API key (leave empty for free local)',next:'Next →',back:'← Back',
+ skip:'Skip — use Mock Mode',testKey:'Test connection',finish:'Start SENZO',testing:'Testing…',
+ wizDone:'Setup saved. Language, voice and provider are ready. Without a key SENZO answers in clearly labelled Mock Mode.',
+ panels:{providers:['Providers','Key yahan daalo ya .env mein. Key kabhi wapas show nahi hoti. Free Local, Free Quota aur Paid labels saaf hain.'],
+ agents:['Multi-Agent Monitor','Architect, UI/UX, Lead Developer aur QA — har kaam isi cycle se guzarta hai.'],
+ workflows:['Workflows & Tools','Har action pehle approval mangta hai. Approval ke baghair kuch execute nahi hota.'],
+ memory:['Memory','Task history aur audit record — SENZO ko jo yaad hai, sab yahan hai.'],
+ analytics:['Analytics','Hardware, providers aur system ki asal halat.'],
+ settings:['Settings','Language, voice, screen permission aur setup.'],
+ approvals:['Pending Approvals','Approve karo ge tab hi action chalega. Reject karne se kuch nahi hoga.'],
+ audit:['Audit Log','Har approval, execution aur chat ka SQLite record.'],
+ tasks:['Tasks','Aaj ke tasks. Tick karo, add karo, progress khud update hoga.'],
+ profile:['Mohsin Raza','SENZO owner. Language aur setup yahan se badlo.']},
+ wf:{terminal:['Terminal command','echo SENZO online — approval ke baad chalega'],file:['File write','workspace_files/hello.txt likhega'],
+ apps:'App launch (approval ke baad)',screen:['Screen dekho','Permission ON ho tab hi screenshot lega, sirf local'],
+ screenPerm:'Screen permission',speak:'Jawab bolna',wake:'Wake word "SENZO"',setupAgain:'Setup wizard dobara chalao',
+ clearChat:'Chat saaf karo',health:'System health check'}},
+ur:{tagline:'کمانڈ سینٹر',owner:'مالک',estop:'ایمرجنسی اسٹاپ',resume:'سینزو دوبارہ چلاؤ',searchPh:'تلاش یا حکم…',
+ nav:['جائزہ','ایجنٹس','پرووائیڈرز','ورک فلو','یادداشت','تجزیہ','ترتیبات'],
+ providers:'پرووائیڈرز',manageAll:'سب دیکھو',addProvider:'پرووائیڈر شامل کرو',systemStatus:'سسٹم کی حالت',refresh:'تازہ کرو',
+ listening:'سن رہا ہے',ambient:'ماحول',hello:'آج میں تمہاری کیا مدد کروں، محسن؟',
+ chips:[['▤','خلاصہ','سینزو کیا کر سکتا ہے، خلاصہ بتاؤ'],['⌕','تحقیق','میرے لیے تحقیق کرو'],['✎','بناؤ','میرے لیے کچھ نیا بناؤ'],['⚡','خودکار','میرا کام خودکار کرو'],['∿','تجزیہ','میرے سسٹم کا تجزیہ کرو']],
+ askPh:'سینزو سے کچھ کہو… یا حکم دو',hintEnter:'بھیجنے کے لیے Enter',hintCmd:'احکامات',hintAgent:'ایجنٹ بلاؤ',autoRoute:'خودکار ⌄',
+ agents:'ایجنٹس',viewAll:'سب دیکھو',tasks:'کام',today:'آج',activity:'سرگرمی',live:'لائیو',
+ ready:'سینزو تیار ہے۔ لکھو یا بولو۔',thinking:'سینزو سوچ رہا ہے…',mock:'موک موڈ — اصل جواب کے لیے پرووائیڈر جوڑو',
+ online:'آن لائن',offline:'کی نہیں',configured:'تیار ہے',noKey:'کی نہیں ہے',save:'محفوظ',test:'ٹیسٹ',auto:'خودکار (فال بیک)',
+ approve:'منظور',reject:'مسترد',noPending:'کوئی منظوری زیرِ التوا نہیں۔',noActivity:'ابھی کوئی سرگرمی نہیں۔',
+ approvalAsked:id=>'منظوری مانگی گئی #'+id+' — گھنٹی سے منظور یا مسترد کرو۔',
+ stopped:'ایمرجنسی اسٹاپ آن — سب کام رک گیا۔',resumed:'سینزو دوبارہ چل پڑا۔',
+ micNo:'آواز کے لیے Chrome یا Edge چاہیے۔',micFail:'آواز سنائی نہیں دی۔',wakeOn:'ویک ورڈ آن — "SENZO" بولو',wakeOff:'ویک ورڈ بند',
+ completed:(a,b)=>b+' میں سے '+a+' مکمل',addTask:'نیا کام لکھو:',taskAdded:'کام شامل ہو گیا۔',
+ wizTitle:'سینزو میں خوش آمدید',wizSub1:'پہلے اپنی زبان چنو۔',wizSub2:'اب پرووائیڈر چنو۔ مفت والے صاف لکھے ہیں۔',wizSub3:'سب تیار ہے۔',
+ wizProvider:'پرووائیڈر چنو',wizKey:'API کی (مفت لوکل پر خالی چھوڑو)',next:'آگے ←',back:'→ پیچھے',
+ skip:'چھوڑو — موک موڈ',testKey:'کنکشن ٹیسٹ',finish:'سینزو شروع کرو',testing:'ٹیسٹ ہو رہا ہے…',
+ wizDone:'سیٹ اپ محفوظ ہو گیا۔',
+ panels:{providers:['پرووائیڈرز','کی یہاں ڈالو یا .env میں۔'],agents:['ملٹی ایجنٹ مانیٹر','چار ایجنٹس کا چکر۔'],
+ workflows:['ورک فلو اور اوزار','ہر عمل پہلے منظوری مانگتا ہے۔'],memory:['یادداشت','کاموں اور آڈٹ کا ریکارڈ۔'],
+ analytics:['تجزیہ','ہارڈویئر اور سسٹم کی حالت۔'],settings:['ترتیبات','زبان، آواز اور اجازت۔'],
+ approvals:['زیرِ التوا منظوریاں','منظور کرو گے تب ہی عمل چلے گا۔'],audit:['آڈٹ لاگ','ہر عمل کا ریکارڈ۔'],
+ tasks:['کام','آج کے کام۔'],profile:['محسن رضا','سینزو کے مالک۔']},
+ wf:{terminal:['ٹرمینل حکم','منظوری کے بعد چلے گا'],file:['فائل لکھو','hello.txt لکھے گا'],
+ apps:'ایپ کھولو (منظوری کے بعد)',screen:['اسکرین دیکھو','اجازت ہو تب ہی'],
+ screenPerm:'اسکرین اجازت',speak:'جواب بولنا',wake:'ویک ورڈ',setupAgain:'سیٹ اپ دوبارہ',
+ clearChat:'چیٹ صاف کرو',health:'سسٹم چیک'}},
+hi:{tagline:'कमांड सेंटर',owner:'मालिक',estop:'आपातकालीन रोक',resume:'SENZO फिर चलाओ',searchPh:'खोज या आदेश…',
+ nav:['अवलोकन','एजेंट','प्रदाता','वर्कफ़्लो','स्मृति','विश्लेषण','सेटिंग'],
+ providers:'प्रदाता',manageAll:'सब देखो',addProvider:'प्रदाता जोड़ो',systemStatus:'सिस्टम स्थिति',refresh:'ताज़ा करो',
+ listening:'सुन रहा है',ambient:'परिवेश',hello:'आज मैं तुम्हारी क्या मदद करूँ, मोहसिन?',
+ chips:[['▤','सारांश','SENZO क्या कर सकता है, सारांश बताओ'],['⌕','शोध','मेरे लिए शोध करो'],['✎','बनाओ','मेरे लिए कुछ नया बनाओ'],['⚡','स्वचालित','मेरा काम स्वचालित करो'],['∿','विश्लेषण','मेरे सिस्टम का विश्लेषण करो']],
+ askPh:'SENZO से कुछ कहो… या आदेश दो',hintEnter:'भेजने के लिए Enter',hintCmd:'आदेश',hintAgent:'एजेंट बुलाओ',autoRoute:'स्वचालित ⌄',
+ agents:'एजेंट',viewAll:'सब देखो',tasks:'कार्य',today:'आज',activity:'गतिविधि',live:'लाइव',
+ ready:'SENZO तैयार है। लिखो या बोलो।',thinking:'SENZO सोच रहा है…',mock:'मॉक मोड — असली जवाब के लिए प्रदाता जोड़ो',
+ online:'ऑनलाइन',offline:'कुंजी नहीं',configured:'तैयार है',noKey:'कुंजी नहीं है',save:'सहेजो',test:'परीक्षण',auto:'स्वचालित (फ़ॉलबैक)',
+ approve:'मंज़ूर',reject:'अस्वीकार',noPending:'कोई अनुमति लंबित नहीं।',noActivity:'अभी कोई गतिविधि नहीं।',
+ approvalAsked:id=>'अनुमति मांगी गई #'+id+' — घंटी से मंज़ूर या अस्वीकार करो।',
+ stopped:'आपातकालीन रोक चालू — सब काम रुक गया।',resumed:'SENZO फिर चल पड़ा।',
+ micNo:'आवाज़ के लिए Chrome या Edge चाहिए।',micFail:'आवाज़ सुनाई नहीं दी।',wakeOn:'वेक वर्ड चालू — "SENZO" बोलो',wakeOff:'वेक वर्ड बंद',
+ completed:(a,b)=>b+' में से '+a+' पूरे',addTask:'नया कार्य लिखो:',taskAdded:'कार्य जुड़ गया।',
+ wizTitle:'SENZO में स्वागत है',wizSub1:'पहले अपनी भाषा चुनो।',wizSub2:'अब प्रदाता चुनो।',wizSub3:'सब तैयार है।',
+ wizProvider:'प्रदाता चुनो',wizKey:'API कुंजी (मुफ़्त लोकल पर खाली छोड़ो)',next:'आगे →',back:'← पीछे',
+ skip:'छोड़ो — मॉक मोड',testKey:'कनेक्शन परीक्षण',finish:'SENZO शुरू करो',testing:'परीक्षण हो रहा है…',
+ wizDone:'सेटअप सहेजा गया।',
+ panels:{providers:['प्रदाता','कुंजी यहाँ डालो या .env में।'],agents:['मल्टी-एजेंट मॉनिटर','चार एजेंटों का चक्र।'],
+ workflows:['वर्कफ़्लो और उपकरण','हर कार्य पहले अनुमति मांगता है।'],memory:['स्मृति','कार्यों और ऑडिट का रिकॉर्ड।'],
+ analytics:['विश्लेषण','हार्डवेयर और सिस्टम स्थिति।'],settings:['सेटिंग','भाषा, आवाज़ और अनुमति।'],
+ approvals:['लंबित अनुमतियाँ','मंज़ूर करोगे तभी कार्य चलेगा।'],audit:['ऑडिट लॉग','हर कार्य का रिकॉर्ड।'],
+ tasks:['कार्य','आज के कार्य।'],profile:['मोहसिन रज़ा','SENZO के मालिक।']},
+ wf:{terminal:['टर्मिनल आदेश','अनुमति के बाद चलेगा'],file:['फ़ाइल लिखो','hello.txt लिखेगा'],
+ apps:'ऐप खोलो (अनुमति के बाद)',screen:['स्क्रीन देखो','अनुमति हो तभी'],
+ screenPerm:'स्क्रीन अनुमति',speak:'जवाब बोलना',wake:'वेक वर्ड',setupAgain:'सेटअप फिर चलाओ',
+ clearChat:'चैट साफ़ करो',health:'सिस्टम जाँच'}},
+hinglish:{tagline:'COMMAND CENTER',owner:'Owner',estop:'EMERGENCY STOP',resume:'SENZO dobara chalao',searchPh:'Search ya command…',
+ nav:['Overview','Agents','Providers','Workflows','Memory','Analytics','Settings'],
+ providers:'PROVIDERS',manageAll:'Manage all',addProvider:'Add Provider',systemStatus:'SYSTEM STATUS',refresh:'Refresh',
+ listening:'SUN RAHA HAI',ambient:'AMBIENT',hello:'Aaj main tumhari kya madad karun, Mohsin?',
+ chips:[['▤','Summarize','SENZO kya kar sakta hai, summarize karo'],['⌕','Research','Mere liye research karo'],['✎','Create','Mere liye kuch naya banao'],['⚡','Automate','Mera kaam automate karo'],['∿','Analyze','Mere system ka analyze karo']],
+ askPh:'SENZO se kuch kaho… ya command do',hintEnter:'Enter to send',hintCmd:'Commands',hintAgent:'Agent bulao',autoRoute:'Auto-route ⌄',
+ agents:'AGENTS',viewAll:'View all',tasks:'TASKS',today:'Aaj',activity:'ACTIVITY',live:'Live',
+ ready:'SENZO tayyar hai. Likho ya bolo.',thinking:'SENZO soch raha hai…',mock:'MOCK MODE — asal jawab ke liye provider connect karo',
+ online:'Online',offline:'Key nahi',configured:'tayyar hai',noKey:'key nahi hai',save:'Save',test:'Test',auto:'Auto (fallback)',
+ approve:'Approve',reject:'Reject',noPending:'Koi approval pending nahi.',noActivity:'Abhi koi activity nahi.',
+ approvalAsked:id=>'Approval manga gaya #'+id+' — bell se approve ya reject karo.',
+ stopped:'EMERGENCY STOP ON — sab kaam ruk gaya.',resumed:'SENZO dobara chal para.',
+ micNo:'Voice ke liye Chrome ya Edge chahiye.',micFail:'Awaz sunai nahi di, dobara try karo.',wakeOn:'Wake word ON — "SENZO" bolo',wakeOff:'Wake word OFF',
+ completed:(a,b)=>b+' mein se '+a+' complete',addTask:'Naya task likho:',taskAdded:'Task add ho gaya.',
+ wizTitle:'SENZO mein khush amdeed',wizSub1:'Pehle apni language chuno.',wizSub2:'Ab provider chuno. Free wale saaf likhe hain.',wizSub3:'Sab tayyar hai.',
+ wizProvider:'Provider chuno',wizKey:'API key (free local par khaali chhoro)',next:'Aage →',back:'← Peeche',
+ skip:'Skip — Mock Mode',testKey:'Connection test',finish:'SENZO start karo',testing:'Test ho raha hai…',
+ wizDone:'Setup save ho gaya. Key ke baghair Mock Mode chalega.',
+ panels:{providers:['Providers','Key yahan daalo ya .env mein. Key kabhi wapas show nahi hoti.'],
+ agents:['Multi-Agent Monitor','Architect, UI/UX, Lead Developer, QA.'],
+ workflows:['Workflows & Tools','Har action pehle approval mangta hai.'],
+ memory:['Memory','Task history aur audit record.'],analytics:['Analytics','Hardware aur system ki halat.'],
+ settings:['Settings','Language, voice, screen permission, setup.'],
+ approvals:['Pending Approvals','Approve karo ge tab hi chalega.'],audit:['Audit Log','Har action ka SQLite record.'],
+ tasks:['Tasks','Aaj ke tasks.'],profile:['Mohsin Raza','SENZO owner.']},
+ wf:{terminal:['Terminal command','Approval ke baad chalega'],file:['File write','hello.txt likhega'],
+ apps:'App launch (approval ke baad)',screen:['Screen dekho','Permission ON ho tab hi'],
+ screenPerm:'Screen permission',speak:'Jawab bolna',wake:'Wake word "SENZO"',setupAgain:'Setup wizard dobara chalao',
+ clearChat:'Chat saaf karo',health:'System health check'}}};
+const T=()=>I18N[lang];
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function j(u,o){const r=await fetch(u,o);return r.json()}
+const post=(u,b)=>j(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+let toastTimer;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3400)}
+const PICON={openai:['◍','#e2e8f0'],anthropic:['A','#fdba74'],gemini:['✦','#93c5fd'],groq:['G','#fca5a5'],
+ openrouter:['⬡','#c4b5fd'],ollama:['◎','#e2e8f0'],lmstudio:['▣','#7dd3fc'],xai:['𝕏','#f8fafc']};
+const PNAME={openai:'OpenAI',anthropic:'Anthropic',gemini:'Google Gemini',groq:'Groq',openrouter:'OpenRouter',ollama:'Ollama',lmstudio:'LM Studio',xai:'xAI Grok'};
+const AGENTS_UI=[['🏛','Architect','Planner'],['🎨','UI/UX','Designer'],['💻','Lead Developer','Coder'],['🛡','QA Engineer','Reviewer']];
+/* local checklist tasks */
+function localTasks(){try{return JSON.parse(localStorage.getItem('senzo_tasks')||'null')||[
+ {t:'SENZO Design 1 UI check karo',p:'High',time:'09:30',done:true},
+ {t:'Gemini key se asal chat test',p:'Medium',time:'11:00',done:false},
+ {t:'Phase 4 mouse/keyboard plan',p:'High',time:'14:00',done:false},
+ {t:'GitHub private repo decide karo',p:'Medium',time:'16:30',done:false}]}catch(e){return[]}}
+function saveTasks(a){localStorage.setItem('senzo_tasks',JSON.stringify(a))}
+function renderTasks(){const a=localTasks();
+ $('tasklist').innerHTML=a.map((x,i)=>`<div class="task ${x.done?'done':''}">
+  <button class="box" onclick="toggleTask(${i})" aria-label="toggle">${x.done?'✓':''}</button>
+  <span class="t" title="${esc(x.t)}">${esc(x.t)}</span><span class="prio ${x.p}">${x.p}</span><time>${x.time||'—'}</time></div>`).join('')
+  ||`<p class="empty">${T().noActivity}</p>`;
+ const done=a.filter(x=>x.done).length,pct=a.length?Math.round(done/a.length*100):0;
+ $('taskcount').textContent=T().completed(done,a.length);$('taskbar').style.width=pct+'%';$('taskpct').textContent=pct+'%'}
+function toggleTask(i){const a=localTasks();a[i].done=!a[i].done;saveTasks(a);renderTasks()}
+function addTaskPrompt(){const t=prompt(T().addTask);if(!t||!t.trim())return;
+ const a=localTasks();a.push({t:t.trim(),p:'Medium',time:new Date().toTimeString().slice(0,5),done:false});
+ saveTasks(a);renderTasks();toast(T().taskAdded)}
+/* nav + rail */
+const VIEWS=['overview','agents','providers','workflows','memory','analytics','settings'];
+const RAIL=[['overview','▦'],['chat','💬'],['agents','⬡'],['workflows','▣'],['memory','🗄'],['analytics','∿'],['tasks','🗓']];
+function renderNav(){
+ $('topnav').innerHTML=VIEWS.map((v,i)=>`<button class="${activeView===v?'on':''}" onclick="goView('${v}')">${esc(T().nav[i])}</button>`).join('');
+ $('rail').innerHTML=RAIL.map(([v,ic])=>`<button class="${activeView===v?'on':''}" title="${v}" onclick="goView('${v}')">${ic}</button>`).join('')
+  +`<span class="sp"></span><button title="Settings" onclick="goView('settings')">⚙</button>
+    <button title="Profile" onclick="openPanel('profile')"><span class="avatar" style="width:30px;height:30px;font-size:12px">M</span></button>
+    <button title="Help" onclick="helpChat()">?</button>`}
+function goView(v){activeView=v;renderNav();
+ if(v==='overview'){closePanel();window.scrollTo(0,0);return}
+ if(v==='chat'){closePanel();$('chatlog').classList.add('show');$('msg').focus();return}
+ openPanel(v)}
+function helpChat(){$('msg').value='SENZO, tum kya kya kar sakte ho?';send()}
+function runSearch(){const q=$('cmdsearch').value.trim();if(!q)return;$('cmdsearch').value='';
+ const map={provider:'providers',agent:'agents',setting:'settings',memory:'memory',analytic:'analytics',workflow:'workflows',task:'tasks',approval:'approvals',audit:'audit'};
+ const hit=Object.keys(map).find(k=>q.toLowerCase().includes(k));
+ if(hit){goView(map[hit]);return}
+ $('msg').value=q;send()}
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('cmdsearch').focus()}
+ if(e.key==='Escape'){closePanel()}});
+/* language */
+function applyLang(){
+ document.documentElement.lang=(lang==='hinglish')?'ur':lang;
+ document.documentElement.dir=(lang==='ur')?'rtl':'ltr';
+ document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(T()[k])el.textContent=T()[k]});
+ document.querySelectorAll('[data-i18n-ph]').forEach(el=>{const k=el.dataset.i18nPh;if(T()[k])el.placeholder=T()[k]});
+ $('langsel').value=lang;
+ $('chips').innerHTML=T().chips.map(c=>`<button class="chip" onclick="chipSend('${esc(c[2]).replace(/'/g,"\\'")}')">${c[0]} ${esc(c[1])}</button>`).join('');
+ $('status').textContent=T().ready;
+ renderNav();renderTasks();wizRender();refresh();
+}
+async function setLang(l){lang=l;applyLang();await post('/api/settings',{language:l})}
+function chipSend(m){$('msg').value=m;send()}
+/* chat */
+function addMsg(t,who){$('chatlog').classList.add('show');
+ const d=document.createElement('div');d.className='msg '+who;d.textContent=t;
+ $('chatlog').append(d);$('chatlog').scrollTop=1e6;return d}
+async function send(){const m=$('msg').value.trim();if(!m)return;$('msg').value='';addMsg(m,'me');
+ $('status').textContent=T().thinking;speaking=true;
+ try{const r=await post('/api/chat',{message:m,provider:$('provsel').value||null});
+  $('status').textContent=r.mock?T().mock:'Provider: '+r.provider+' ('+r.label+') · '+r.model;
+  addMsg(r.reply||r.detail||'Error','senzo');if(speakOn&&r.reply)speak(r.reply);
+ }catch(e){addMsg('Error: '+e.message,'senzo')}
+ speaking=false;refresh()}
+async function toolReq(tool,params){const r=await post('/api/tools/request',{tool,params});
+ if(r.approval_id){toast(T().approvalAsked(r.approval_id));addMsg(T().approvalAsked(r.approval_id),'senzo')}
+ else toast(r.detail||'Error');refresh();return r}
+async function decide(id,ok){const r=await post('/api/tools/decide/'+id,{approve:ok});
+ toast('#'+id+': '+r.status);addMsg('#'+id+': '+r.status+' — '+(r.result||''),'senzo');
+ refresh();if($('overlay').classList.contains('open'))openPanel('approvals')}
+async function estop(){const h=await j('/api/health');
+ if(h.emergency_stop){await post('/api/emergency-resume');emergency=false;toast(T().resumed)}
+ else{await post('/api/emergency-stop');emergency=true;toast(T().stopped);speechSynthesis&&speechSynthesis.cancel()}
+ updateEstop();refresh()}
+function updateEstop(){$('estop').innerHTML='■ '+esc(emergency?T().resume:T().estop);
+ $('listenlabel').textContent=emergency?'STOPPED':T().listening}
+/* providers */
+function provRow(x){const[ic,col]=PICON[x.name]||['◆','#bae6fd'];
+ const on=x.configured;
+ return `<button class="prov ${openProv===x.name?'sel':''}" onclick="toggleProv('${x.name}')">
+  <span class="picon" style="color:${col}">${ic}</span>
+  <span><b>${PNAME[x.name]||x.name}</b><span class="model">${esc(x.model)}</span></span>
+  <span class="meta"><span class="tag ${x.label==='Paid'?'paid':''}">${x.label}</span><br>
+  <span class="${on?'online':'offline'}"><i></i>${on?T().online:T().offline}</span></span></button>
+ <div class="prov-tools ${openProv===x.name?'open':''}">
+  ${x.needs_key?`<input id="key-${x.name}" type="password" placeholder="API key ${x.key_masked?'('+x.key_masked+')':''}">
+   <button class="btn" onclick="saveKey('${x.name}')">${T().save}</button>`:''}
+  <button class="ghost" onclick="testProv('${x.name}')">${T().test}</button>
+  <button class="ghost" onclick="useProv('${x.name}')">${T().autoRoute.replace(' ⌄','')}</button>
+ </div>`}
+function toggleProv(n){openProv=openProv===n?null:n;renderProviders()}
+function useProv(n){$('provsel').value=n;toast((PNAME[n]||n)+' select ho gaya.');closePanel();$('msg').focus()}
+async function saveKey(name){const k=$('key-'+name).value.trim();
+ await post('/api/providers/key',{provider:name,key:k});
+ toast((PNAME[name]||name)+' key '+(k?'save ho gayi.':'hata di gayi.'));refresh()}
+async function testProv(name){toast((PNAME[name]||name)+' test ho raha hai…');
+ const r=await post('/api/providers/'+name+'/validate');
+ const m=name+' test: '+r.status+(r.detail?' — '+r.detail:'');
+ toast(m);addMsg(m,'senzo');refresh()}
+function renderProviders(){
+ const typing=document.activeElement&&document.activeElement.id&&document.activeElement.id.startsWith('key-');
+ if(!typing)$('providers').innerHTML=provCache.map(provRow).join('');
+ const sel=$('provsel'),cur=sel.value;
+ sel.innerHTML=`<option value="">${T().auto}</option>`+provCache.map(x=>`<option value="${x.name}">${PNAME[x.name]||x.name} (${x.label})</option>`).join('');
+ sel.value=cur;
+ const wp=$('wiz-prov');
+ if(wp&&provCache.length&&wp.options.length!==provCache.length)
+  wp.innerHTML=provCache.map(x=>`<option value="${x.name}">${PNAME[x.name]||x.name} — ${x.label}</option>`).join('')}
+/* refresh all live data */
+function spark(seed){let pts='';for(let i=0;i<=12;i++){const y=8+Math.abs(Math.sin(seed+i*1.35))*11;pts+=(i*10)+','+(20-y)+' '}
+ return `<svg class="spark" viewBox="0 0 120 22" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#22d3ee" stroke-width="1.6"/></svg>`}
+async function refresh(manual){
+ try{
+  const[hw,p,a,ap,au,t,h]=await Promise.all([j('/api/hardware'),j('/api/providers'),j('/api/agents'),
+   j('/api/approvals'),j('/api/audit'),j('/api/tasks'),j('/api/health')]);
+  hwCache=hw;provCache=p.providers;agentCache=a.agents;approvalCache=ap.approvals;auditCache=au.audit;taskCache=t.tasks;
+  emergency=!!h.emergency_stop;updateEstop();renderProviders();
+  const configured=provCache.filter(x=>x.configured).length;
+  $('sysgrid').innerHTML=`
+   <div class="sys-card"><span>CPU</span>${spark(2)}<b>${hw.cpu_cores} cores</b></div>
+   <div class="sys-card"><span>Memory</span>${spark(5)}<b>${hw.ram_gb??'?'} GB</b></div>
+   <div class="sys-card"><span>Providers</span>${spark(8)}<b style="color:var(--cyan)">${configured}/${provCache.length}</b></div>
+   <div class="sys-card"><span>Mode</span>${spark(3)}<b>${esc(hw.adaptive_mode.toUpperCase())}</b><span class="sub">● ${esc(hw.os)}</span></div>`;
+  $('sysnote').textContent=hw.recommendation+' GPU: '+(hw.gpu.name||'nahi mila')+'. Fallback: '+p.fallback_chain.join(' → ');
+  $('agents').innerHTML=AGENTS_UI.map((u,i)=>{const s=agentCache[i]||{status:'idle'};
+   const pct=s.status==='working'?72:s.status==='done'?100:12;
+   return `<div class="agent"><span class="aicon">${u[0]}</span>
+    <span><b>${u[1]}</b><span>${u[2]}</span></span>
+    <span class="st"><span class="${s.status==='idle'?'offline':'online'}"><i></i>${esc(s.status)}</span>
+    <span class="bar"><i style="width:${pct}%"></i></span></span></div>`}).join('');
+  const pend=approvalCache.filter(x=>x.status==='pending');
+  $('bellbadge').style.display=pend.length?'grid':'none';$('bellbadge').textContent=pend.length;
+  $('activity').innerHTML=auditCache.slice(0,5).map(x=>`<div class="act-item"><i></i>
+   <span>${esc(x.event)} · ${esc(String(x.detail||'').slice(0,42))}</span>
+   <time>${new Date(x.ts*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div>`).join('')
+   ||`<p class="empty">${T().noActivity}</p>`;
+  if(manual)toast('Refresh ho gaya — sab live hai.');
+ }catch(e){if(manual)toast('Backend se rabta nahi hua. Server chal raha hai?')}}
+/* voice */
+function speak(t){try{const u=new SpeechSynthesisUtterance(t.replace(/\[MOCK[^\]]*\]/,''));
+ u.lang=VOICE[lang];const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(VOICE[lang].slice(0,2)));
+ if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function micToggle(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){toast(T().micNo);addMsg(T().micNo,'senzo');return}
+ const r=new SR();r.lang=VOICE[lang];r.interimResults=false;$('mic').textContent='🔴';speaking=true;
+ r.onresult=e=>{$('msg').value=e.results[0][0].transcript;$('mic').textContent='🎙';speaking=false;send()};
+ r.onerror=()=>{$('mic').textContent='🎙';speaking=false;toast(T().micFail)};
+ r.onend=()=>{$('mic').textContent='🎙';speaking=false};r.start()}
+function wakeToggle(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){toast(T().micNo);return}
+ wakeOn=!wakeOn;toast(wakeOn?T().wakeOn:T().wakeOff);
+ $('wavebtn').style.color=wakeOn?'var(--cyan)':'';
+ if(!wakeOn){recog&&recog.stop();return}
+ recog=new SR();recog.lang='en-US';recog.continuous=true;
+ recog.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.toLowerCase();
+  if(t.includes('senzo')){const cmd=t.split('senzo').pop().trim();
+   if(cmd){$('msg').value=cmd;send()}else{$('status').textContent=T().listening;micToggle()}}};
+ recog.onend=()=>{if(wakeOn)try{recog.start()}catch(e){}};recog.start()}
+/* screen */
+async function screenToggle(){const cur=await j('/api/screen/permission');
+ const r=await post('/api/screen/permission',{on:!cur.screen_permission});
+ screenOn=r.screen_permission;toast(T().wf.screenPerm+': '+(screenOn?T().online:T().offline));
+ if($('overlay').classList.contains('open'))openPanel('settings');refresh()}
+async function screenCapture(){const r=await post('/api/screen/capture');
+ if(r.image_data_url){closePanel();$('chatlog').classList.add('show');
+  const img=document.createElement('img');img.src=r.image_data_url;img.alt='screen';
+  img.style.cssText='max-width:86%;border-radius:14px;border:1px solid var(--line)';
+  $('chatlog').append(img);addMsg('Screen capture '+r.width+'x'+r.height+' — sirf local hai.','senzo')}
+ else{toast('Screen: '+(r.detail||'permission OFF hai'));addMsg('Screen: '+(r.detail||''),'senzo')}
+ refresh()}
+
+/* Phase 4 computer control */
+let controlOn=false;
+async function controlStatus(){try{const s=await j('/api/control/status');controlOn=!!s.permission;return s}catch(e){return null}}
+async function controlToggle(){const s=await post('/api/control/permission',{on:!controlOn});
+ controlOn=!!s.control_permission;toast('Control permission: '+(controlOn?'ON':'OFF')+' · mode '+s.mode);
+ if($('overlay').classList.contains('open'))openPanel('workflows')}
+function ctlXY(){return{x:parseInt($('ctl-x').value)||0,y:parseInt($('ctl-y').value)||0}}
+async function ctlReq(action,params){const r=await post('/api/control/request',{action,params});
+ if(r.approval_id){toast(T().approvalAsked(r.approval_id)+' ['+r.mode+']');refresh()}
+ else toast(r.detail||'Request reject ho gayi.')}
+function ctlDestructive(){return $('ctl-confirm')&&$('ctl-confirm').checked}
+/* panels */
+function closePanel(){$('overlay').classList.remove('open');if(activeView!=='overview'&&activeView!=='chat'){activeView='overview';renderNav()}}
+function toggleRow(label,sub,on,fn){return `<div class="toggle-row"><span><b>${label}</b><span>${sub}</span></span>
+ <button class="switch ${on?'on':''}" onclick="${fn}" aria-label="${label}"></button></div>`}
+async function openPanel(name){
+ const[title,sub]=T().panels[name]||[name,''];
+ $('modal-title').textContent=title;$('modal-sub').textContent=sub;
+ const B=$('modal-body');B.innerHTML='<p class="empty">…</p>';$('overlay').classList.add('open');
+ if(name==='providers'){B.innerHTML=provCache.map(provRow).join('')
+  +`<p class="empty" style="margin-top:10px">Fallback chain upar wale panel mein dikhti hai. Key save karne ke baad Test dabao.</p>`}
+ else if(name==='agents'){B.innerHTML=AGENTS_UI.map((u,i)=>{const s=agentCache[i]||{};
+  return `<div class="kv"><span>${u[0]} ${u[1]} — ${u[2]}</span><b>${esc(s.status||'idle')}</b></div>`}).join('')
+  +`<div class="grid2" style="margin-top:16px">
+     <button class="big-btn" onclick="closePanel();chipSend('SENZO ke 4 agents ka cycle samjhao')"><b>▶ Cycle samjho</b><span>Chat mein poochho</span></button>
+     <button class="big-btn" onclick="refresh(true);openPanel('agents')"><b>↻ Refresh</b><span>Live status dobara lao</span></button></div>`}
+ else if(name==='workflows'){const apps=await j('/api/desktop/apps');const ctl=await controlStatus();
+  B.innerHTML=`<div class="grid2">
+   <button class="big-btn" onclick="toolReq('terminal',{command:'echo SENZO online'})"><b>⌘ ${T().wf.terminal[0]}</b><span>${T().wf.terminal[1]}</span></button>
+   <button class="big-btn" onclick="toolReq('file_write',{path:'hello.txt',content:'SENZO ne ye file approval ke baad likhi.'})"><b>▤ ${T().wf.file[0]}</b><span>${T().wf.file[1]}</span></button>
+   <button class="big-btn" onclick="screenCapture()"><b>👁 ${T().wf.screen[0]}</b><span>${T().wf.screen[1]}</span></button>
+   <button class="big-btn" onclick="healthCheck()"><b>∿ ${T().wf.health}</b><span>Backend, hardware, providers</span></button></div>
+   <h3 style="margin:18px 0 8px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">🖱 COMPUTER CONTROL — PHASE 4</h3>
+   <p class="empty" id="ctl-mode">${ctl?esc(ctl.mode_label):''}</p>
+   <div class="toggle-row"><span><b>Control permission</b><span>OFF ho to mouse/keyboard kabhi nahi chalega. Har action approval bhi mangta hai.</span></span>
+   <button class="switch ${controlOn?'on':''}" onclick="controlToggle()" aria-label="Control permission"></button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+    <input id="ctl-x" type="number" value="500" style="width:90px" aria-label="X">
+    <input id="ctl-y" type="number" value="400" style="width:90px" aria-label="Y">
+    <button class="ghost" onclick="ctlReq('mouse_move',ctlXY())">Mouse move</button>
+    <button class="ghost" onclick="ctlReq('mouse_click',{...ctlXY(),button:'left',clicks:1})">Click</button>
+    <button class="ghost" onclick="ctlReq('mouse_click',{...ctlXY(),button:'left',clicks:2})">Double click</button>
+    <button class="ghost" onclick="ctlReq('mouse_click',{...ctlXY(),button:'right',clicks:1})">Right click</button>
+    <button class="ghost" onclick="ctlReq('mouse_scroll',{amount:-500,...ctlXY()})">Scroll down</button>
+    <button class="ghost" onclick="ctlReq('mouse_scroll',{amount:500,...ctlXY()})">Scroll up</button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+    <input id="ctl-text" placeholder="Type karne wala text" style="flex:1;min-width:180px">
+    <button class="ghost" onclick="ctlReq('type_text',{text:$('ctl-text').value})">Type karo</button>
+    <button class="ghost" onclick="ctlReq('key_press',{key:'enter'})">Enter</button>
+    <button class="ghost" onclick="ctlReq('key_press',{key:'tab'})">Tab</button>
+    <button class="ghost" onclick="ctlReq('key_press',{key:'esc'})">Esc</button>
+    <button class="ghost" onclick="ctlReq('hotkey',{keys:['ctrl','s']})">Ctrl+S</button>
+    <button class="ghost" onclick="ctlReq('hotkey',{keys:['ctrl','c']})">Ctrl+C</button>
+    <button class="ghost" onclick="ctlReq('hotkey',{keys:['ctrl','v']})">Ctrl+V</button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center">
+    <button class="ghost" onclick="ctlReq('window_action',{window:'minimize'})">Window minimize</button>
+    <button class="ghost" onclick="ctlReq('window_action',{window:'maximize'})">Window maximize</button>
+    <button class="ghost" onclick="ctlReq('app_switch',{})">App switch (Alt+Tab)</button>
+    <label style="display:flex;gap:6px;align-items:center;font-size:12px"><input id="ctl-confirm" type="checkbox"> Destructive confirm (window close)</label>
+    <button class="ghost" style="color:#fca5a5" onclick="ctlReq('window_action',{window:'close',confirm_destructive:ctlDestructive()})">Window close</button></div>
+   <h3 style="margin:18px 0 8px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">${T().wf.apps.toUpperCase()}</h3>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">${apps.apps.map(a=>
+    `<button class="ghost" ${a.available?'':'disabled'} onclick="toolReq('app_launch',{app:'${a.name}'})">▶ ${a.name}</button>`).join('')}</div>`}
+ else if(name==='memory'){B.innerHTML=
+  `<h3 style="margin:0 0 6px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">${T().tasks.toUpperCase()}</h3>`
+  +(taskCache.slice(0,10).map(x=>`<div class="list-item">[${esc(x.status)}] ${esc(x.title)}</div>`).join('')||`<p class="empty">${T().noActivity}</p>`)
+  +`<h3 style="margin:16px 0 6px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">AUDIT</h3>`
+  +auditCache.slice(0,10).map(x=>`<div class="list-item"><time>${new Date(x.ts*1000).toLocaleString()}</time> · ${esc(x.event)} · ${esc(x.detail)}</div>`).join('')
+  +`<div style="margin-top:16px"><button class="ghost" onclick="clearChat()">${T().wf.clearChat}</button></div>`}
+ else if(name==='analytics'){const hw=hwCache||{};
+  B.innerHTML=[['OS',hw.os],['CPU cores',hw.cpu_cores],['RAM',(hw.ram_gb??'?')+' GB'],
+   ['GPU',(hw.gpu&&hw.gpu.name)||'nahi mila'],['Adaptive mode',hw.adaptive_mode],
+   ['Resource optimization',hw.resource_optimization?'ON':'OFF'],
+   ['Providers configured',provCache.filter(x=>x.configured).length+' / '+provCache.length],
+   ['Tasks history',taskCache.length],['Audit records',auditCache.length],
+   ['Emergency stop',emergency?'ON':'OFF']]
+   .map(([k,v])=>`<div class="kv"><span>${k}</span><b>${esc(v??'—')}</b></div>`).join('')
+   +`<p class="empty" style="margin-top:12px">${esc(hw.recommendation||'')}</p>
+     <button class="btn" onclick="refresh(true);openPanel('analytics')">${T().refresh}</button>`}
+ else if(name==='settings'){const sp=await j('/api/screen/permission');screenOn=!!sp.screen_permission;await controlStatus();
+  B.innerHTML=`<label>Language</label><select onchange="setLang(this.value)">
+    ${['en','ur','hi','hinglish'].map(l=>`<option value="${l}" ${l===lang?'selected':''}>${{en:'English',ur:'اردو',hi:'हिन्दी',hinglish:'Hinglish'}[l]}</option>`).join('')}</select>`
+   +toggleRow(T().wf.speak,'Chrome / Edge voice',speakOn,'speakToggle()')
+   +toggleRow(T().wf.wake,'"SENZO" bolo, sunna shuru',wakeOn,'wakeToggle();openPanel(\'settings\')')
+   +toggleRow(T().wf.screenPerm,'OFF ho to screenshot kabhi nahi lega',screenOn,'screenToggle()')
+   +toggleRow('Control permission','Mouse/keyboard — OFF ho to kabhi nahi chalega',controlOn,'controlToggle()')
+   +`<div class="grid2" style="margin-top:16px">
+      <button class="big-btn" onclick="closePanel();openWizard()"><b>✦ ${T().wf.setupAgain}</b><span>Language + provider</span></button>
+      <button class="big-btn" onclick="clearChat()"><b>⌫ ${T().wf.clearChat}</b><span>Screen se chat hatao</span></button></div>`}
+ else if(name==='approvals'){const pend=approvalCache.filter(x=>x.status==='pending');
+  B.innerHTML=pend.length?pend.map(x=>`<div class="appr"><b>#${x.id} ${esc(x.tool)}</b>
+   <div class="empty">${esc(x.params)}</div><div class="row">
+   <button class="btn" onclick="decide(${x.id},true)">${T().approve}</button>
+   <button class="ghost" onclick="decide(${x.id},false)">${T().reject}</button></div></div>`).join('')
+   :`<p class="empty">${T().noPending}</p>
+     <div class="grid2" style="margin-top:14px">
+      <button class="big-btn" onclick="toolReq('terminal',{command:'echo SENZO online'})"><b>⌘ ${T().wf.terminal[0]}</b><span>${T().wf.terminal[1]}</span></button>
+      <button class="big-btn" onclick="openPanel('workflows')"><b>▣ Workflows</b><span>Sab tools dekho</span></button></div>`}
+ else if(name==='audit'){B.innerHTML=auditCache.slice(0,30).map(x=>
+   `<div class="list-item"><time>${new Date(x.ts*1000).toLocaleString()}</time> · <b>${esc(x.event)}</b> · ${esc(x.detail)}</div>`).join('')
+   ||`<p class="empty">${T().noActivity}</p>`}
+ else if(name==='tasks'){B.innerHTML=localTasks().map((x,i)=>`<div class="task ${x.done?'done':''}">
+   <button class="box" onclick="toggleTask(${i});openPanel('tasks')">${x.done?'✓':''}</button>
+   <span class="t">${esc(x.t)}</span><span class="prio ${x.p}">${x.p}</span><time>${x.time||'—'}</time>
+   <button class="icon-btn" style="width:28px;height:28px" onclick="delTask(${i})" aria-label="Delete">✕</button></div>`).join('')
+   +`<div style="margin-top:16px;display:flex;gap:9px"><button class="btn" onclick="addTaskPrompt();openPanel('tasks')">+ ${T().tasks}</button>
+     <button class="ghost" onclick="openPanel('memory')">${T().panels.memory[0]}</button></div>`}
+ else if(name==='profile'){B.innerHTML=
+   `<div class="kv"><span>Name</span><b>Mohsin Raza</b></div>
+    <div class="kv"><span>Role</span><b>${T().owner}</b></div>
+    <div class="kv"><span>Language</span><b>${{en:'English',ur:'اردو',hi:'हिन्दी',hinglish:'Hinglish'}[lang]}</b></div>
+    <div class="kv"><span>Provider</span><b>${esc($('provsel').value||T().auto)}</b></div>
+    <div class="grid2" style="margin-top:16px">
+     <button class="big-btn" onclick="openPanel('settings')"><b>⚙ Settings</b><span>Language, voice, permission</span></button>
+     <button class="big-btn" onclick="closePanel();openWizard()"><b>✦ ${T().wf.setupAgain}</b><span>Wizard</span></button></div>`}
+}
+function delTask(i){const a=localTasks();a.splice(i,1);saveTasks(a);renderTasks();openPanel('tasks')}
+function clearChat(){$('chatlog').innerHTML='';$('chatlog').classList.remove('show');closePanel();toast(T().wf.clearChat+' ✓')}
+function speakToggle(){speakOn=!speakOn;if(!speakOn&&window.speechSynthesis)speechSynthesis.cancel();
+ toast(T().wf.speak+': '+(speakOn?'ON':'OFF'));
+ if($('overlay').classList.contains('open'))openPanel('settings')}
+async function healthCheck(){const h=await j('/api/health');await refresh();
+ const m='Health: '+h.status+' · phase '+h.phase+' · emergency '+(h.emergency_stop?'ON':'OFF')
+  +' · providers '+provCache.filter(x=>x.configured).length+'/'+provCache.length;
+ toast(m);addMsg(m,'senzo')}
+/* wizard */
+function openWizard(){wizStep=1;$('wizard').classList.add('open');wizRender();refresh()}
+function wizLang(l){lang=l;applyLang()}
+function wizRender(){
+ if(!$('wiz-title'))return;
+ $('wiz-title').textContent=T().wizTitle;
+ $('wiz-sub').textContent=[T().wizSub1,T().wizSub2,T().wizSub3][wizStep-1];
+ [1,2,3].forEach(i=>{$('wd'+i).className=i<=wizStep?'on':'';
+  $('wiz-step'+i).style.display=i===wizStep?'block':'none'});
+ document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('sel',b.dataset.lang===lang));
+ $('wiz-back').style.display=wizStep>1?'':'none';$('wiz-back').textContent=T().back;
+ $('wiz-skip').style.display=wizStep<3?'':'none';$('wiz-skip').textContent=T().skip;
+ $('wiz-test').style.display=wizStep===2?'':'none';$('wiz-test').textContent=T().testKey;
+ $('wiz-next').textContent=wizStep===3?T().finish:T().next;
+ $('wiz-done').textContent=T().wizDone;
+ document.querySelectorAll('#wizard [data-i18n]').forEach(el=>{if(T()[el.dataset.i18n])el.textContent=T()[el.dataset.i18n]})}
+async function wizTest(){const name=$('wiz-prov').value,key=$('wiz-key').value.trim();
+ $('wiz-result').textContent=T().testing;
+ if(key)await post('/api/providers/key',{provider:name,key});
+ const r=await post('/api/providers/'+name+'/validate');
+ $('wiz-result').textContent=name+': '+r.status+(r.detail?' — '+r.detail:'');refresh()}
+async function wizFinish(provider){await post('/api/settings',{language:lang,setup_done:true,provider:provider||''});
+ $('wizard').classList.remove('open');applyLang();toast(T().ready)}
+async function wizSkip(){await wizFinish('')}
+async function wizGo(d){
+ if(wizStep===2&&d>0){const name=$('wiz-prov').value,key=$('wiz-key').value.trim();
+  if(key)await post('/api/providers/key',{provider:name,key});$('provsel').value=name}
+ if(wizStep===3&&d>0){await wizFinish($('wiz-prov').value);return}
+ wizStep=Math.min(3,Math.max(1,wizStep+d));wizRender()}
+/* ===== orb: neural globe + waveform, Design 1 ===== */
+const c=$('orb'),x=c.getContext('2d');let t=0;
+const stars=Array.from({length:150},()=>({x:Math.random()*900,y:Math.random()*700,r:Math.random()*1.4+.3,a:Math.random()}));
+const nodes=Array.from({length:90},(_,i)=>{const th=Math.acos(1-2*(i+.5)/90),ph=i*2.39996;
+ return{th,ph}});
+(function draw(){t+=speaking?0.02:0.0075;x.clearRect(0,0,900,700);
+ const cx=450,cy=338,R=228+Math.sin(t*2.2)*5+(speaking?Math.sin(t*26)*4:0);
+ stars.forEach(s=>{x.beginPath();x.arc(s.x,s.y,s.r,0,7);
+  x.fillStyle=`rgba(165,220,255,${.16+s.a*.4*(0.7+0.3*Math.sin(t*3+s.x))})`;x.fill()});
+ /* orbit rings */
+ [[R+64,.34,-.42],[R+104,.20,.30]].forEach(([r,al,tilt],i)=>{
+  x.save();x.translate(cx,cy);x.rotate(tilt);
+  x.beginPath();x.ellipse(0,0,r,r*.34,0,t*(i?-0.5:0.7),t*(i?-0.5:0.7)+5.1);
+  x.strokeStyle=`rgba(56,189,248,${al})`;x.lineWidth=1.4;x.stroke();
+  const a=t*(i?-0.9:1.2);x.beginPath();x.arc(Math.cos(a)*r,Math.sin(a)*r*.34,3,0,7);
+  x.fillStyle='#a5f3fc';x.shadowColor='#22d3ee';x.shadowBlur=14;x.fill();x.shadowBlur=0;x.restore()});
+ /* globe body */
+ let g=x.createRadialGradient(cx-58,cy-72,16,cx,cy,R);
+ g.addColorStop(0,'rgba(190,242,255,.30)');g.addColorStop(.45,'rgba(14,116,233,.20)');
+ g.addColorStop(.82,'rgba(3,50,105,.28)');g.addColorStop(1,'rgba(2,24,56,.05)');
+ x.beginPath();x.arc(cx,cy,R,0,7);x.fillStyle=g;x.fill();
+ x.strokeStyle='rgba(103,232,249,.75)';x.lineWidth=1.6;x.stroke();
+ x.save();x.beginPath();x.arc(cx,cy,R,0,7);x.clip();
+ /* lat/long mesh */
+ x.lineWidth=.8;
+ for(let i=1;i<7;i++){const yy=cy-R+ (2*R*i/7),rr=Math.sqrt(Math.max(0,R*R-(yy-cy)*(yy-cy)));
+  x.beginPath();x.ellipse(cx,yy,rr,rr*.20,0,0,7);x.strokeStyle='rgba(56,189,248,.20)';x.stroke()}
+ for(let i=0;i<9;i++){const ph=t*1.4+i*Math.PI/9;
+  x.beginPath();x.ellipse(cx,cy,Math.abs(Math.cos(ph))*R,R,0,0,7);
+  x.strokeStyle='rgba(56,189,248,.16)';x.stroke()}
+ /* rotating nodes + links */
+ const pts=nodes.map(n=>{const ph=n.ph+t*1.4;
+  const px=cx+R*Math.sin(n.th)*Math.sin(ph),py=cy+R*Math.cos(n.th)*.985;
+  const z=Math.cos(ph);return{px,py,z}});
+ pts.forEach((p,i)=>{if(p.z<-0.15)return;
+  x.beginPath();x.arc(p.px,p.py,1.1+p.z*1.5,0,7);
+  x.fillStyle=`rgba(165,243,252,${.28+p.z*.6})`;x.fill();
+  const q=pts[(i+7)%pts.length];
+  if(q.z>0){x.beginPath();x.moveTo(p.px,p.py);x.lineTo(q.px,q.py);
+   x.strokeStyle='rgba(56,189,248,.10)';x.lineWidth=.7;x.stroke()}});
+ /* inner glow core */
+ g=x.createRadialGradient(cx,cy,4,cx,cy,R*.62);
+ g.addColorStop(0,`rgba(165,243,252,${speaking?.5:.34})`);g.addColorStop(1,'rgba(14,116,233,0)');
+ x.beginPath();x.arc(cx,cy,R*.62,0,7);x.fillStyle=g;x.fill();
+ x.restore();
+ /* horizontal waveform through globe */
+ x.beginPath();
+ for(let i=0;i<=220;i++){const px=36+i*3.76;
+  const env=Math.sin(i/220*Math.PI);
+  const amp=(speaking?86:44)*env;
+  const py=cy+Math.sin(i*.55+t*22)*amp*Math.abs(Math.sin(i*.13+t*7));
+  i?x.lineTo(px,py):x.moveTo(px,py)}
+ x.strokeStyle='rgba(103,232,249,.95)';x.lineWidth=2.2;
+ x.shadowColor='#22d3ee';x.shadowBlur=13;x.stroke();x.shadowBlur=0;
+ x.beginPath();
+ for(let i=0;i<=220;i++){const px=36+i*3.76,env=Math.sin(i/220*Math.PI);
+  const py=cy+Math.cos(i*.42-t*17)*(speaking?58:28)*env;
+  i?x.lineTo(px,py):x.moveTo(px,py)}
+ x.strokeStyle='rgba(56,189,248,.42)';x.lineWidth=1.3;x.stroke();
+ /* vertical bars in globe centre */
+ for(let i=-26;i<=26;i++){const px=cx+i*6.4;
+  const h=(14+Math.abs(Math.sin(i*.72+t*20))*(speaking?128:76))*Math.cos(i/30*Math.PI/2);
+  x.beginPath();x.moveTo(px,cy-h/2);x.lineTo(px,cy+h/2);
+  x.strokeStyle=`rgba(165,243,252,${.34+Math.abs(Math.sin(i+t*9))*.5})`;x.lineWidth=2.4;x.lineCap='round';x.stroke()}
+ requestAnimationFrame(draw)})();
+/* clock */
+function tickClock(){const d=new Date();
+ $('clock').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ $('dateline').textContent=d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}
+tickClock();setInterval(tickClock,10000);
+/* boot */
+(async()=>{try{const s=await j('/api/settings');lang=s.language||'en';applyLang();
+  if(s.provider)setTimeout(()=>{$('provsel').value=s.provider},600);
+  if(!s.setup_done)openWizard();
+  const sp=await j('/api/screen/permission');screenOn=!!sp.screen_permission;
+ }catch(e){applyLang()}})();
+setInterval(()=>refresh(),12000);
+</script></body></html>
