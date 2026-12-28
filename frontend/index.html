@@ -104,7 +104,11 @@ canvas#orb{width:100%;height:100%;display:block;filter:drop-shadow(0 0 34px rgba
 .chip{display:flex;align-items:center;gap:7px;background:rgba(10,20,28,.72);border:1px solid var(--line);color:#d7e9f2;
  border-radius:99px;padding:8px 16px;font-size:13px;transition:all .18s var(--ease)}
 .chip:hover{border-color:var(--line2);background:rgba(34,211,238,.12);transform:translateY(-1px)}
-#chatlog{width:min(760px,100%);flex:0 1 auto;min-height:0;max-height:38dvh;overflow-y:auto;display:none;flex-direction:column;gap:8px;padding:4px 6px 10px}
+#chatlog{width:min(760px,100%);flex:1 1 auto;min-height:120px;max-height:none;overflow-y:auto;display:none;flex-direction:column;gap:8px;padding:4px 6px 10px;scroll-behavior:smooth}
+body.chatting .orb-stage{width:min(230px,60%,26dvh)}
+body.chatting .center h2{font-size:26px}body.chatting .hello,body.chatting .chips,body.chatting .orb-tag{display:none}
+.orb-stage{transition:width .35s var(--ease)}
+.composer{position:sticky;bottom:0;z-index:5;flex:0 0 auto}
 #chatlog.show{display:flex}
 .msg{padding:11px 15px;border-radius:15px;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;animation:rise .3s var(--ease) both}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -491,7 +495,7 @@ function renderNav(){
     <button title="Help" onclick="helpChat()">?</button>`}
 function goView(v){activeView=v;renderNav();
  if(v==='overview'){closePanel();window.scrollTo(0,0);return}
- if(v==='chat'){closePanel();$('chatlog').classList.add('show');$('msg').focus();return}
+ if(v==='chat'){closePanel();if($('chatlog').children.length){document.body.classList.add('chatting');$('chatlog').classList.add('show');scrollChat()}$('msg').focus();return}
  openPanel(v)}
 function helpChat(){$('msg').value='SENZO, tum kya kya kar sakte ho?';send()}
 function runSearch(){const q=$('cmdsearch').value.trim();if(!q)return;$('cmdsearch').value='';
@@ -515,9 +519,19 @@ function applyLang(){
 async function setLang(l){lang=l;applyLang();await post('/api/settings',{language:l})}
 function chipSend(m){$('msg').value=m;send()}
 /* chat */
-function addMsg(t,who){$('chatlog').classList.add('show');
+const CHAT_KEY='senzo_chat_history_v1';
+function saveChat(){try{const items=[...$('chatlog').querySelectorAll('.msg')].slice(-100)
+ .map(d=>({t:d.textContent,who:d.classList.contains('me')?'me':'senzo'}));
+ localStorage.setItem(CHAT_KEY,JSON.stringify(items))}catch(e){}}
+function scrollChat(){const log=$('chatlog');log.scrollTop=log.scrollHeight;
+ const c=document.querySelector('.center');if(c)c.scrollTop=c.scrollHeight;
+ requestAnimationFrame(()=>{log.scrollTop=log.scrollHeight;if(c)c.scrollTop=c.scrollHeight})}
+function addMsg(t,who,persist=true){document.body.classList.add('chatting');
+ $('chatlog').classList.add('show');
  const d=document.createElement('div');d.className='msg '+who;d.textContent=t;
- $('chatlog').append(d);$('chatlog').scrollTop=1e6;return d}
+ $('chatlog').append(d);scrollChat();if(persist)saveChat();return d}
+function restoreChat(){try{const items=JSON.parse(localStorage.getItem(CHAT_KEY)||'[]');
+ if(!items.length)return;items.forEach(x=>addMsg(x.t,x.who,false));scrollChat()}catch(e){}}
 const APP_CMDS=[['excel',/\b(excel|ایکسل)\b/i],['word',/\b(ms word|microsoft word|word)\b/i],
  ['powerpoint',/\b(powerpoint|power point)\b/i],['chrome',/\bchrome\b/i],
  ['vscode',/\b(vs ?code|visual studio code)\b/i],['notepad',/\bnotepad\b/i],
@@ -786,7 +800,7 @@ async function openPanel(name){
      <button class="big-btn" onclick="closePanel();openWizard()"><b>✦ ${T().wf.setupAgain}</b><span>Wizard</span></button></div>`}
 }
 function delTask(i){const a=localTasks();a.splice(i,1);saveTasks(a);renderTasks();openPanel('tasks')}
-function clearChat(){$('chatlog').innerHTML='';$('chatlog').classList.remove('show');closePanel();toast(T().wf.clearChat+' ✓')}
+function clearChat(){$('chatlog').innerHTML='';$('chatlog').classList.remove('show');document.body.classList.remove('chatting');try{localStorage.removeItem(CHAT_KEY)}catch(e){}closePanel();toast(T().wf.clearChat+' ✓')}
 function speakToggle(){speakOn=!speakOn;if(!speakOn&&window.speechSynthesis)speechSynthesis.cancel();
  toast(T().wf.speak+': '+(speakOn?'ON':'OFF'));
  if($('overlay').classList.contains('open'))openPanel('settings')}
@@ -894,6 +908,7 @@ function tickClock(){const d=new Date();
  $('dateline').textContent=d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}
 tickClock();setInterval(tickClock,10000);
 /* boot */
+restoreChat();
 (async()=>{try{const s=await j('/api/settings');lang=s.language||'en';applyLang();
   if(s.provider)setTimeout(()=>{$('provsel').value=s.provider},600);
   if(!s.setup_done)openWizard();
