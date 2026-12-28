@@ -16,13 +16,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo [1/6] Python check/install...
+echo [1/7] Python check/install...
 where py >nul 2>nul
 if errorlevel 1 (
   winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-package-agreements
 )
 
-echo [2/6] Rust check/install...
+echo [2/7] Rust check/install...
 where cargo >nul 2>nul
 if errorlevel 1 (
   winget install -e --id Rustlang.Rustup --accept-source-agreements --accept-package-agreements
@@ -38,22 +38,30 @@ if errorlevel 1 (
 )
 rustup default stable
 
-echo [3/6] Microsoft C++ Build Tools check/install...
+echo [3/7] Microsoft C++ Build Tools check/install...
 echo Ye Tauri ke liye lazmi hai, pehli dafa bara download hoga.
 winget install -e --id Microsoft.VisualStudio.2022.BuildTools --accept-source-agreements --accept-package-agreements --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 
-echo [4/6] WebView2 check/install...
+echo [4/7] WebView2 check/install...
 winget install -e --id Microsoft.EdgeWebView2Runtime --accept-source-agreements --accept-package-agreements
 
-echo [5/6] Tauri CLI check/install...
+echo [5/7] Tauri CLI check/install...
 cargo tauri --version >nul 2>nul
 if errorlevel 1 (
   cargo install tauri-cli --version "^2" --locked
   if errorlevel 1 goto :fail
 )
 
-echo [6/6] SENZO app build ho rahi hai...
+echo [6/7] SENZO icon ban raha hai...
+where py >nul 2>nul
+if %errorlevel%==0 (set "PY=py -3") else (set "PY=python")
+%PY% -m pip install Pillow >nul 2>nul
+%PY% -c "from PIL import Image,ImageDraw; im=Image.new('RGBA',(1024,1024),(4,18,36,255)); d=ImageDraw.Draw(im); d.ellipse((112,112,912,912),fill=(0,190,255,255)); d.ellipse((312,312,712,712),fill=(190,245,255,255)); im.save(r'%~dp0desktop\senzo-icon.png')"
 cd /d "%~dp0desktop"
+cargo tauri icon senzo-icon.png
+if errorlevel 1 goto :fail
+
+echo [7/7] SENZO app build ho rahi hai...
 cargo tauri build
 if errorlevel 1 goto :fail
 
