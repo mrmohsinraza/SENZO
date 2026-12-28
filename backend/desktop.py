@@ -12,6 +12,9 @@ APPS = {
     "explorer": {"win": ["explorer"], "darwin": ["open", os.path.expanduser("~")], "linux": ["xdg-open", os.path.expanduser("~")]},
     "calculator": {"win": ["calc"], "darwin": ["open", "-a", "Calculator"], "linux": ["gnome-calculator", "kcalc"]},
     "browser":  {"win": ["cmd", "/c", "start", "https://www.google.com"], "darwin": ["open", "https://www.google.com"], "linux": ["xdg-open", "https://www.google.com"]},
+    "excel":    {"win": ["cmd", "/c", "start", "", "excel"], "darwin": ["open", "-a", "Microsoft Excel"], "linux": ["libreoffice", "--calc"]},
+    "word":     {"win": ["cmd", "/c", "start", "", "winword"], "darwin": ["open", "-a", "Microsoft Word"], "linux": ["libreoffice", "--writer"]},
+    "powerpoint": {"win": ["cmd", "/c", "start", "", "powerpnt"], "darwin": ["open", "-a", "Microsoft PowerPoint"], "linux": ["libreoffice", "--impress"]},
 }
 
 def _os_key():
