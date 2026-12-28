@@ -1,4 +1,18 @@
-# SENZO
+<p align="center"><img src="assets/banner.svg" alt="SENZO — Your computer, by voice" width="100%"></p>
+
+<p align="center"><strong>Your computer, by voice.</strong><br>Autonomous AI desktop assistant and multi-agent operating system.</p>
+
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white">
+  <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-20%2F20_passing-06b6d4?style=for-the-badge">
+  <img alt="Status" src="https://img.shields.io/badge/Status-Private_Build-0f172a?style=for-the-badge">
+</p>
+
+## Command Center Preview
+
+<p align="center"><img src="assets/preview.svg" alt="SENZO Command Center preview" width="100%"></p>
 
 **SENZO** is a premium, voice-enabled, hardware-aware autonomous AI desktop assistant and multi-agent command center. It combines a futuristic Jarvis-style interface with a local Python backend, universal AI provider support, permission-gated computer control, and a complete audit trail.
 
