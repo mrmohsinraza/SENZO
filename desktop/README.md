@@ -13,3 +13,6 @@
 3. `cargo install tauri-cli --version "^2"`  4. `cd desktop && cargo tauri build`
 Installer `src-tauri/target/release/bundle/` mein banega.
 **Sach:** ye shell is Linux machine par compile/test nahi hua (Rust yahan nahi hai). Code scaffold hai; pehla Windows build tumhare laptop par hoga, error aaye to bhejna, fix kar dunga.
+
+## Double-click build (Windows)
+SENZO ke main folder mein `2-BUILD-SENZO-APP.bat` par double-click karo. Ye Rust, C++ Build Tools, WebView2 aur Tauri CLI khud install karke app build karta hai. Roz chalane ke liye `1-START-SENZO.bat` hai.

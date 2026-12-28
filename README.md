@@ -184,6 +184,15 @@ SENZO/
 - Accessibility-tree and DOM-first computer control
 - Packaged Windows installer
 
+## Windows — Double-Click (Sab Se Asan)
+
+Clone ya ZIP download ke baad SENZO folder kholo:
+
+1. **`1-START-SENZO.bat`** par double-click karo. Ye khud venv banayega, zaroori cheezen install karega, SENZO start karega aur browser mein `http://127.0.0.1:8765` khol dega. Band karne ke liye usi window mein `Ctrl+C` dabao.
+2. Desktop app (`.exe` installer) chahiye to **`2-BUILD-SENZO-APP.bat`** par double-click karo. Ye khud Python, Rust, Microsoft C++ Build Tools, WebView2 aur Tauri CLI check/install karke SENZO app build karega. Pehli dafa 10–30 minute lag sakte hain aur internet lazmi hai. Build ke baad installer wala folder khud khul jayega: `desktop\src-tauri\target\release\bundle`.
+
+Note: desktop app SENZO backend se jurti hai, is liye app kholne se pehle `1-START-SENZO.bat` chala kar backend ON rakho.
+
 ## License
 
 SENZO is released under the [MIT License](LICENSE).
