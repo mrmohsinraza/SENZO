@@ -24,10 +24,15 @@
 
 Requirements: Python 3.10 or newer.
 
+Clone the repository. Git automatically creates a folder named `SENZO`:
+
 ```bash
-cd senzo-ai
+git clone https://github.com/mrmohsinraza/SENZO.git
+cd SENZO
 python -m venv .venv
 ```
+
+If you download the ZIP from GitHub instead, the extracted folder will be named `SENZO-main`. Open that folder, or rename it to `SENZO`, then run the same setup commands inside it.
 
 Activate the virtual environment:
 
@@ -123,7 +128,7 @@ python scripts/test_providers.py
 ## Project Structure
 
 ```text
-senzo-ai/
+SENZO/
 ├── backend/          FastAPI app, providers, hardware, tools, control, agents
 ├── frontend/         Jarvis-style command center interface
 ├── desktop/          Background service and Tauri shell scaffold
