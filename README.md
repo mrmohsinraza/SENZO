@@ -10,10 +10,6 @@
   <img alt="Status" src="https://img.shields.io/badge/Status-Private_Build-0f172a?style=for-the-badge">
 </p>
 
-## Command Center Preview
-
-<p align="center"><img src="assets/preview.svg" alt="SENZO Command Center preview" width="100%"></p>
-
 **SENZO** is a premium, voice-enabled, hardware-aware autonomous AI desktop assistant and multi-agent command center. It combines a futuristic Jarvis-style interface with a local Python backend, universal AI provider support, permission-gated computer control, and a complete audit trail.
 
 > SENZO runs locally first. Your API keys, memory, tasks, and audit logs stay on your machine.
