@@ -78,6 +78,9 @@ def is_destructive_tool(tool, params):
     return False
 
 def request_tool(tool, params):
+    from . import registry
+    if not registry.enabled(tool):
+        raise PermissionError(f"Tool band hai (Skills mein ON karo): {tool}")
     if store.emergency_stopped():
         raise PermissionError("Emergency stop ON hai — nayi request bhi band hai, pehle Resume karo.")
     if tool in CONTROL_TOOLS:  # Phase 4: validate pehle, approval baad mein
@@ -107,6 +110,8 @@ def request_tool(tool, params):
     store.audit("approval_requested", f"#{aid} {tool} {params}")
     return aid
 
+def _level(tool,params):
+    from . import registry; return registry.level(tool,params)
 def request_result(tool, params):
     """request_tool + status/result, API ke liye."""
     aid = request_tool(tool, params)
@@ -114,7 +119,7 @@ def request_result(tool, params):
     return {"approval_id": aid, "status": ap.get("status", "pending"),
             "result": ap.get("result") or None,
             "destructive": is_destructive_tool(tool, params),
-            "session_agreed": store.session_agreed()}
+            "session_agreed": store.session_agreed(), "level": __import__("backend.registry",fromlist=["level"]).level(tool,params) if False else _level(tool,params)}
 
 def execute(tool, params):
     if store.emergency_stopped():

@@ -347,3 +347,37 @@ def test_one_time_agree_session():
     finally:
         store.set_session_agree(False); store.set_emergency_stop(False)
         control.set_permission(False)
+
+def test_final_registry_levels_and_disable():
+    from backend import registry
+    assert registry.level("file_read") == 1
+    assert registry.level("terminal") == 2
+    assert registry.level("control_window_action", {"window": "close"}) == 3
+    registry.set_enabled("terminal", False)
+    try:
+        try:
+            tools.request_tool("terminal", {"command": "echo x"}); assert False
+        except PermissionError:
+            pass
+    finally:
+        registry.set_enabled("terminal", True)
+
+def test_final_background_job_and_wake():
+    import time
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    c = TestClient(app)
+    assert c.post("/api/voice/wake", json={"text": "SENZO excel kholo"}).json()["command"] == "excel kholo"
+    assert c.post("/api/voice/wake", json={"text": "hello"}).json()["wake"] is False
+    assert c.get("/api/tools/registry").json()["tools"]
+    assert c.get("/api/perf").json()["uptime_s"] >= 0
+    r = c.post("/api/jobs", json={"title": "test research report"})
+    jid = r.json()["job"]["id"]
+    for _ in range(50):
+        j = [x for x in c.get("/api/jobs").json()["jobs"] if x["id"] == jid][0]
+        if j["status"] in ("done", "failed", "cancelled"): break
+        time.sleep(0.2)
+    assert j["status"] == "done" and "Report:" in j["result"]
+    html = c.get("/").text
+    for token in ('id="forb"', "minimizeToOrb", "senzo-orb-pos", "prefers-reduced-motion", "compactSend"):
+        assert token in html

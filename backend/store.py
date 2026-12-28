@@ -16,6 +16,7 @@ def _db():
     CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, ts REAL, kind TEXT, title TEXT, status TEXT, result TEXT);
     CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, ts REAL, tool TEXT, params TEXT, status TEXT, result TEXT);
     CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+    CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, ts REAL, title TEXT, status TEXT, step INTEGER, total INTEGER, result TEXT, cancel INTEGER DEFAULT 0);
     """)
     return c
 
@@ -102,3 +103,21 @@ def set_secret(provider, key):
 
 def get_secret(provider):
     return _load_secrets().get(provider) or os.environ.get(f"{provider.upper()}_API_KEY", "")
+
+def create_job(title,total=4):
+    with _lock,_db() as c:
+        cur=c.execute("INSERT INTO jobs(ts,title,status,step,total,result) VALUES(?,?,?,?,?,?)",(time.time(),title[:300],"queued",0,total,""))
+        return cur.lastrowid
+def update_job(jid,**kw):
+    if not kw: return
+    cols=", ".join(f"{k}=?" for k in kw)
+    with _lock,_db() as c: c.execute(f"UPDATE jobs SET {cols} WHERE id=?",(*kw.values(),jid))
+def get_job(jid):
+    with _db() as c:
+        r=c.execute("SELECT * FROM jobs WHERE id=?",(jid,)).fetchone(); return dict(r) if r else None
+def list_jobs(limit=30):
+    with _db() as c: return [dict(r) for r in c.execute("SELECT * FROM jobs ORDER BY id DESC LIMIT ?",(limit,))]
+def recover_jobs():
+    """Restart par running jobs queued ho jate hain (recovery), completed nahi bante jhoot se."""
+    with _lock,_db() as c:
+        cur=c.execute("UPDATE jobs SET status='queued' WHERE status='running'"); return cur.rowcount

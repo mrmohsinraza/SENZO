@@ -3,7 +3,10 @@ import os
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from . import agents, commands, control, desktop, hardware, providers, store, tools
+from . import agents, commands, control, desktop, hardware, jobs, providers, registry, store, tools
+import time as _time
+_START=_time.time()
+jobs.recover()
 
 # tiny .env loader (no extra dependency)
 _env = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
@@ -271,3 +274,48 @@ def control_request(body: ControlIn):
                      else "Destructive kaam hai, confirm/approve karo."
                      if r["destructive"] else
                      "Approval ke baghair kuch execute nahi hoga.")}
+
+# --- Final directive: registry, background jobs, orb, wake, performance ---
+class JobIn(BaseModel):
+    title: str
+class ToolEnableIn(BaseModel):
+    tool: str
+    on: bool
+@app.get("/api/tools/registry")
+def tools_registry():
+    return {"tools": registry.listing(), "levels": {"1":"low: auto jab permission ON","2":"controlled: approval/session-agree","3":"high: har dafa confirm"}}
+@app.post("/api/tools/enable")
+def tools_enable(body: ToolEnableIn):
+    try: return {"tools": registry.set_enabled(body.tool, body.on)}
+    except ValueError as e: raise HTTPException(400, str(e))
+@app.post("/api/jobs")
+def job_start(body: JobIn):
+    if not body.title.strip(): raise HTTPException(400,"Task khaali hai")
+    try: return {"job": jobs.start(body.title.strip())}
+    except PermissionError as e: raise HTTPException(423,str(e))
+@app.get("/api/jobs")
+def job_list(): return {"jobs": store.list_jobs()}
+@app.post("/api/jobs/{jid}/cancel")
+def job_cancel(jid:int):
+    try: return {"job": jobs.cancel(jid)}
+    except KeyError: raise HTTPException(404,"Job nahi mila")
+@app.get("/api/orb/state")
+def orb_state():
+    js=store.list_jobs(5); running=any(j["status"]=="running" for j in js)
+    return {"state":"error" if store.emergency_stopped() else "executing" if running else "idle",
+            "emergency_stop":store.emergency_stopped(),"session_agreed":store.session_agreed(),"jobs":js}
+@app.post("/api/voice/wake")
+def voice_wake(body: VoiceIn):
+    t=body.text.strip(); low=t.lower()
+    for w in ("senzo","سینزو","सेन्ज़ो"):
+        if w in low:
+            cmd=t[low.index(w)+len(w):].strip(" ,:;-")
+            return {"wake":True,"command":cmd,"note":"Wake mila. Command ho to chalao, warna listening shuru karo (push-to-talk fallback mic button hai)."}
+    return {"wake":False,"command":"","note":"Wake word nahi mila"}
+@app.get("/api/perf")
+def perf():
+    rss=None
+    try:
+        import resource; rss=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1)
+    except Exception: pass
+    return {"uptime_s":round(_time.time()-_START,1),"rss_mb":rss,"note":"Idle orb animation CSS GPU transform/opacity, reduced-motion supported"}
