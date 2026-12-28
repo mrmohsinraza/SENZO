@@ -17,6 +17,35 @@ CONTROL_TOOLS = ("control_mouse_move", "control_mouse_click", "control_mouse_scr
                  "control_type_text", "control_key_press", "control_hotkey",
                  "control_window_action", "control_app_switch")
 
+def _validate_workflow(params):
+    """Natural multi-step plan, maslan Excel kholo -> wait -> type.
+    Har step allowlist se validate hota hai, approval se pehle."""
+    from . import control, desktop
+    steps = (params or {}).get("steps")
+    if not isinstance(steps, list) or not (1 <= len(steps) <= 4):
+        raise ValueError("Workflow mein 1-4 steps hone chahiyein.")
+    clean = []
+    for step in steps:
+        if not isinstance(step, dict):
+            raise ValueError("Workflow step ghalat hai.")
+        action = step.get("action")
+        if action == "app_launch":
+            if step.get("app") not in desktop.APPS:
+                raise ValueError(f"App allowlist mein nahi: {step.get('app')}")
+            clean.append({"action": action, "app": step["app"]})
+        elif action == "wait":
+            secs = step.get("seconds", 1.5)
+            if not isinstance(secs, (int, float)) or isinstance(secs, bool) \
+                    or not (0 <= secs <= 10):
+                raise ValueError("Wait 0-10 seconds ke andar ho.")
+            clean.append({"action": action, "seconds": float(secs)})
+        elif action == "type_text":
+            p = control.validate("type_text", {"text": step.get("text", "")})
+            clean.append({"action": action, "text": p["text"]})
+        else:
+            raise ValueError(f"Workflow action allowed nahi: {action}")
+    return {"steps": clean, "summary": str((params or {}).get("summary", ""))[:300]}
+
 def _validate_terminal(command):
     parts = shlex.split(command or "")
     if not parts or parts[0] not in ALLOWED_COMMANDS:
@@ -35,6 +64,8 @@ def request_tool(tool, params):
         _validate_terminal(params.get("command", ""))
     elif tool in ("file_write", "file_read"):  # path traversal request par hi reject
         _safe_path(params.get("path", ""))
+    elif tool == "natural_workflow":
+        params = _validate_workflow(params)
     elif tool not in ("app_launch",):
         raise ValueError(f"Unknown tool: {tool}")
     aid = store.create_approval(tool, params)
@@ -63,6 +94,28 @@ def execute(tool, params):
     if tool in CONTROL_TOOLS:
         from . import control
         return control.execute(tool[len("control_"):], params)
+    if tool == "natural_workflow":
+        import time
+        from . import control, desktop
+        plan = _validate_workflow(params)
+        if any(s["action"] == "type_text" for s in plan["steps"]) \
+                and not control.permission():
+            raise PermissionError(
+                "Control permission OFF hai, is liye type nahi ho sakta. "
+                "Pehle Workflows mein Control permission ON karo, phir dobara bolo.")
+        results = []
+        for step in plan["steps"]:
+            if store.emergency_stopped():
+                raise PermissionError("Emergency stop ON hai — workflow ruk gaya. "
+                                      "Ho chuka: " + "; ".join(results))
+            if step["action"] == "app_launch":
+                results.append(desktop.launch_app(step["app"]))
+            elif step["action"] == "wait":
+                time.sleep(step["seconds"])
+                results.append(f"{step['seconds']}s wait kiya taake app khul jaye.")
+            elif step["action"] == "type_text":
+                results.append(control.execute("type_text", {"text": step["text"]}))
+        return " | ".join(results)
     raise ValueError(tool)
 
 def decide(aid, approve):

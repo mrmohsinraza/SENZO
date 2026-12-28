@@ -541,12 +541,20 @@ function appCommand(m){
  if(!/(open|launch|start|kholo|khol do|chalao|کھولو|खोलो)/i.test(m))return null;
  const hit=APP_CMDS.find(([,re])=>re.test(m));return hit?hit[0]:null}
 async function send(){const m=$('msg').value.trim();if(!m)return;$('msg').value='';addMsg(m,'me');
- const app=appCommand(m);
- if(app){$('status').textContent=app+' kholne ki approval chahiye — Approve dabao.';
-  const r=await toolReq('app_launch',{app});
-  if(r&&r.approval_id){addMsg(app+' kholun? Upar approval panel mein Approve dabao, phir app khul jayegi.','senzo');
-   setTimeout(()=>openPanel('approvals'),350)}
-  return}
+ /* Natural command pehle backend se parse karo: "Excel kholo phir usme Mohsin likho"
+    ek hi approval mein app launch + wait + type ho jata hai. */
+ try{const cmd=await post('/api/commands/request',{message:m});
+  if(cmd.matched){
+   if(cmd.needs_text){addMsg(cmd.summary,'senzo');return}
+   if(cmd.needs_permission){addMsg(cmd.summary+'\n'+cmd.detail,'senzo');
+    $('status').textContent='Control permission ON karo — Workflows panel khul raha hai.';
+    setTimeout(()=>openPanel('workflows'),350);return}
+   if(cmd.approval_id){addMsg('Plan: '+cmd.summary+'\nApproval #'+cmd.approval_id+
+     ' — Approve dabao, phir steps ek ke baad ek chalengay.'+
+     (cmd.mode==='dry-run'?'\nNote: abhi DRY-RUN hai, asal type ke liye pyautogui install karo.':''),'senzo');
+    $('status').textContent='Approval chahiye — Approve dabao.';
+    refresh();setTimeout(()=>openPanel('approvals'),350);return}
+  }}catch(e){/* parse fail ho to normal chat */}
  $('status').textContent=T().thinking;speaking=true;
  try{const r=await post('/api/chat',{message:m,provider:$('provsel').value||null});
   $('status').textContent=r.mock?T().mock:'Provider: '+r.provider+' ('+r.label+') · '+r.model;

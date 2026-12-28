@@ -204,3 +204,68 @@ def test_phase4_api(monkeypatch):
     html = c.get("/").text
     for token in ("COMPUTER CONTROL", "ctlReq", "controlToggle", "ctl-confirm"):
         assert token in html
+
+# --- Natural multi-step commands: "Excel kholo phir usme Mohsin likho" ---
+def test_natural_command_parse_hinglish():
+    from backend.commands import parse_natural_command as parse
+    plan = parse("Excel kholo phir usme Mohsin Raza likho")
+    assert [s["action"] for s in plan["steps"]] == ["app_launch", "wait", "type_text"]
+    assert plan["steps"][0]["app"] == "excel"
+    assert plan["steps"][2]["text"] == "Mohsin Raza"
+    assert parse("Excel kholo aur us mein ye likho: Hello SENZO")["text"] == "Hello SENZO"
+    assert parse("Open Excel and type Mohsin")["text"] == "Mohsin"
+    assert parse("Notepad open karo, phir Salam likh do")["app"] == "notepad"
+    assert parse("Excel kholo")["steps"] == [{"action": "app_launch", "app": "excel"}]
+    assert parse("Excel kholo phir likho")["needs_text"] is True
+    # Normal chat command nahi banti
+    assert parse("Excel kya hai?") is None
+    assert parse("mujhe Excel seekhna hai") is None
+    assert parse("salam, kya haal hai") is None
+
+def test_natural_workflow_one_approval_executes_steps(monkeypatch):
+    from backend import control, desktop
+    monkeypatch.setenv("SENZO_CONTROL_DRY_RUN", "1")
+    launched = []
+    monkeypatch.setattr(desktop, "launch_app",
+                        lambda name: launched.append(name) or f"{name} launch kar diya gaya.")
+    control.set_permission(True)
+    try:
+        from fastapi.testclient import TestClient
+        from backend.app import app
+        c = TestClient(app)
+        r = c.post("/api/commands/request",
+                   json={"message": "Excel kholo phir usme Mohsin Raza likho"}).json()
+        assert r["matched"] is True and r["approval_id"]
+        assert "Mohsin Raza" in r["summary"]
+        out = c.post(f"/api/tools/decide/{r['approval_id']}",
+                     json={"approve": True}).json()
+        assert out["status"] == "executed"
+        assert launched == ["excel"]           # pehle Excel khula
+        assert "DRY-RUN" in out["result"]      # phir type step chala (labelled)
+        # Normal chat match nahi hoti
+        assert c.post("/api/commands/request",
+                      json={"message": "Excel kya hai?"}).json() == {"matched": False}
+        html = c.get("/").text
+        assert "/api/commands/request" in html
+    finally:
+        control.set_permission(False)
+
+def test_natural_workflow_permission_and_validation(monkeypatch):
+    from backend import control
+    monkeypatch.setenv("SENZO_CONTROL_DRY_RUN", "1")
+    control.set_permission(False)
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    c = TestClient(app)
+    r = c.post("/api/commands/request",
+               json={"message": "Excel kholo phir Mohsin likho"}).json()
+    assert r["needs_permission"] is True and "approval_id" not in r
+    # Ghalat steps approval se pehle reject
+    for steps in ([{"action": "app_launch", "app": "evil"}],
+                  [{"action": "type_text", "text": "x" * 501}],
+                  [{"action": "wait", "seconds": 99}],
+                  [{"action": "terminal", "command": "rm"}]):
+        try:
+            tools.request_tool("natural_workflow", {"steps": steps}); assert False
+        except ValueError:
+            pass

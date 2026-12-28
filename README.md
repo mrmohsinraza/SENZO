@@ -112,6 +112,20 @@ python run.py
 
 Moving the mouse to a screen corner triggers the PyAutoGUI failsafe. The Emergency Stop button also halts execution immediately.
 
+### Natural multi-step commands
+
+Type or say a natural Hinglish/English command and SENZO turns it into one
+approval-gated plan — app launch, a short wait, then typing:
+
+- `Excel kholo phir usme Mohsin Raza likho`
+- `Excel kholo aur us mein ye likho: Hello SENZO`
+- `Notepad open karo, phir Salam likh do`
+- `Open Excel and type Mohsin`
+
+SENZO shows the plan first. Nothing runs until you press **Approve**; typing
+also needs the control permission ON. Normal questions such as
+"Excel kya hai?" stay normal chat.
+
 ## Security Model
 
 - Local-only server binding (`127.0.0.1`)

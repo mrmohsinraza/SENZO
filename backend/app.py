@@ -3,7 +3,7 @@ import os
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from . import agents, control, desktop, hardware, providers, store, tools
+from . import agents, commands, control, desktop, hardware, providers, store, tools
 
 # tiny .env loader (no extra dependency)
 _env = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
@@ -80,6 +80,33 @@ def tool_request(body: ToolIn):
         raise HTTPException(400, str(e))
     return {"approval_id": aid, "status": "pending",
             "note": "Approval ke baghair kuch execute nahi hoga."}
+
+class CommandIn(BaseModel):
+    message: str
+
+@app.post("/api/commands/request")
+def command_request(body: CommandIn):
+    """Natural command, maslan 'Excel kholo phir usme Mohsin likho'.
+    Parse ho jaye to ek hi approval banta hai poore multi-step plan ke liye.
+    Parse na ho to {matched: false} — frontend normal chat bhejta hai."""
+    plan = commands.parse_natural_command(body.message)
+    if not plan:
+        return {"matched": False}
+    if plan.get("needs_text"):
+        return {"matched": True, "needs_text": True, "summary": plan["summary"]}
+    needs_type = any(s["action"] == "type_text" for s in plan["steps"])
+    if needs_type and not control.permission():
+        return {"matched": True, "needs_permission": True, "summary": plan["summary"],
+                "detail": "Type karne ke liye pehle Workflows mein Control "
+                          "permission ON karo, phir yehi command dobara bolo."}
+    try:
+        aid = tools.request_tool("natural_workflow",
+                                 {"steps": plan["steps"], "summary": plan["summary"]})
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    return {"matched": True, "approval_id": aid, "status": "pending",
+            "summary": plan["summary"], "mode": control.status()["mode"],
+            "note": "Approve dabane par steps ek ke baad ek chalengay."}
 
 @app.post("/api/tools/decide/{aid}")
 def tool_decide(aid: int, body: DecideIn):
