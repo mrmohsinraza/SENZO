@@ -33,7 +33,49 @@ Built by [Mr Mohsin Raza](https://mrmohsinraza.github.io/), BS Cyber Security st
 - **Emergency stop** — instantly stops execution, with resume when you are ready
 - **SQLite audit log and task history** — approvals, executions, chats, and control actions are recorded locally
 
-## Quick Start
+## 🚀 Get Started — Choose One Method
+
+SENZO chalane ke **do tareeqay** hain. Jo asan lage wo choose karo.
+There are **two ways** to run SENZO. Pick the one you prefer.
+
+### Method 1 — Double-Click (Easiest, Windows) ⭐
+
+Terminal likhne ki zaroorat nahi. No terminal commands needed.
+
+| File | Kaam / Purpose |
+| --- | --- |
+| **`1-START-SENZO.bat`** | Roz SENZO chalane ke liye — double-click, setup khud, browser khud khulega |
+| **`2-BUILD-SENZO-APP.bat`** | Desktop app (.exe) banane ke liye — Rust, Tauri sab khud install aur build |
+
+**Roz chalana hai:**
+
+1. Repository download/clone karo, `SENZO` folder kholo.
+2. **`1-START-SENZO.bat`** par double-click karo.
+3. Pehli dafa ye khud karega: Python check, `.venv` setup, zaroori cheezen install (mouse/keyboard control wala hissa bhi).
+4. SENZO start hoga aur browser khud khul jayega: `http://127.0.0.1:8765`
+5. Kaali window band mat karna, SENZO usi se chal raha hai. Band karna ho to us window mein `Ctrl+C` dabao.
+6. Agli dafa bhi yehi file double-click karni hai, setup dobara nahi hoga.
+
+> Python na ho to file saaf error aur download link degi. Install karte waqt **"Add python.exe to PATH"** lazmi tick karna.
+> Browser mein purani screen aye to `Ctrl+Shift+R` dabao.
+
+**Desktop app (.exe) banana hai:**
+
+1. Internet ON rakho, **`2-BUILD-SENZO-APP.bat`** par double-click karo.
+2. Kul 7 steps khud chalengay: Python, Rust, Microsoft C++ Build Tools, WebView2, Tauri CLI, SENZO icon, phir asal app build. Jo cheez pehle se hai wo dobara install nahi hogi.
+3. Pehli dafa **10 se 30 minute** lag sakte hain. Window band mat karna.
+4. Build ke baad installer wala folder khud khul jayega: `desktop\src-tauri\target\release\bundle` — `nsis` folder mein SENZO setup `.exe` hoga.
+5. Error aye to window ruk kar wajah dikhayegi. Screenshot bhej do, fix ho jayega.
+
+> **Zaroori note:** Desktop app SENZO backend se jurti hai. App kholne se pehle `1-START-SENZO.bat` chala kar backend ON rakho. Sirf browser mein chalana hai to desktop app banana lazmi nahi.
+
+### Method 2 — Manual (Terminal, All Platforms)
+
+Agar terminal pasand hai ya Linux/macOS hai, to neeche **Quick Start** ke steps follow karo.
+
+---
+
+## Quick Start — Method 2 (Manual)
 
 Requirements: Python 3.10 or newer.
 
@@ -163,6 +205,8 @@ SENZO/
 ├── tests/            Automated test suite
 ├── workspace_files/  Approved file workspace
 ├── AUDIT-REPORT.md   Final A-Z audit report
+├── 1-START-SENZO.bat        Double-click start (Windows)
+├── 2-BUILD-SENZO-APP.bat    Double-click desktop app build (Windows)
 ├── requirements.txt
 └── run.py
 ```
@@ -183,53 +227,6 @@ SENZO/
 - Trained SENZO wake-word model
 - Accessibility-tree and DOM-first computer control
 - Packaged Windows installer
-
-## Windows — Double-Click (Sab Se Asan, Detail Mein)
-
-Terminal likhne ki zaroorat nahi. SENZO folder kholo, do `.bat` files milengi.
-Dono par sirf **double-click** karna hai, baqi sab khud hoga.
-
-### Roz SENZO chalana hai — `1-START-SENZO.bat`
-
-1. SENZO folder mein `1-START-SENZO.bat` par double-click karo.
-2. Ek kaali window khulegi. Pehli dafa ye khud karega:
-   - Python check karega. Python na ho to saaf error aur download link dega.
-     Install karte waqt **"Add python.exe to PATH"** lazmi tick karna.
-   - `.venv` naam ka setup folder banayega.
-   - Zaroori cheezen install karega, mouse/keyboard control wala hissa bhi.
-     Wo hissa install na ho to SENZO phir bhi chalega, bas DRY-RUN likha ayega.
-3. Phir SENZO start hoga aur browser khud khul jayega:
-   `http://127.0.0.1:8765`
-4. Kaali window band mat karna, SENZO usi se chal raha hai.
-   Band karna ho to us window mein `Ctrl+C` dabao.
-5. Agli dafa bhi yehi file double-click karni hai, setup dobara nahi hoga,
-   SENZO seedha khul jayega.
-
-Agar browser mein purani screen aye to `Ctrl+Shift+R` dabao.
-
-### Desktop app (.exe) banana hai — `2-BUILD-SENZO-APP.bat`
-
-Ye sirf ek dafa karna hai, jab SENZO ko asal desktop app banana ho.
-
-1. Internet ON rakho. `2-BUILD-SENZO-APP.bat` par double-click karo.
-2. Window mein step number chalte nazar ayengay, kul 7 steps hain:
-   Python, Rust, Microsoft C++ Build Tools, WebView2, Tauri CLI,
-   SENZO icon, phir asal app build. Jo cheez pehle se hai wo dobara
-   install nahi hogi.
-3. Pehli dafa **10 se 30 minute** lag sakte hain, bara download hota hai.
-   Window band mat karna, bas wait karo.
-4. Build ho jaye to installer wala folder khud khul jayega:
-   `desktop\src-tauri\target\release\bundle`
-   Us mein `nsis` folder ke andar SENZO setup `.exe` hoga, us par
-   double-click karke SENZO install kar lo.
-5. Error aye to window ruk jayegi aur wajah likhi ayegi. Us ka screenshot
-   bhej do, fix ho jayega. Rust ke baad restart ka message aye to computer
-   restart karke yehi file dobara double-click karo.
-
-**Zaroori note:** desktop app SENZO backend se jurti hai. App kholne se
-pehle `1-START-SENZO.bat` chala kar backend ON rakho, phir desktop app
-kholo. Sirf browser mein chalana hai to desktop app banana lazmi nahi,
-`1-START-SENZO.bat` hi kaafi hai.
 
 ## License
 
