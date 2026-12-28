@@ -18,7 +18,12 @@ def env_base(name):
     return os.environ.get(f"{name.upper()}_BASE_URL", PROVIDERS[name]["base"])
 
 def env_model(name):
-    return os.environ.get(f"{name.upper()}_MODEL", PROVIDERS[name]["model"])
+    return store.get_setting("model_"+name) or os.environ.get(f"{name.upper()}_MODEL", PROVIDERS[name]["model"])
+def set_model(name,model):
+    if name not in PROVIDERS: raise ValueError("Unknown provider")
+    model=(model or "").strip()[:120]
+    store.set_setting("model_"+name,model); store.audit("model_switched",f"{name}={model or 'default'}")
+    return {"provider":name,"model":env_model(name)}
 
 def status():
     out = []
@@ -43,7 +48,7 @@ def _post(url, payload, headers, timeout=25):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode())
 
-def call_provider(name, message, model=None):
+def call_provider(name, message, model=None, history=None):
     p, key = PROVIDERS[name], store.get_secret(name)
     if p["needs_key"] and not key:
         raise RuntimeError(f"{name}: API key nahi hai")
@@ -51,17 +56,22 @@ def call_provider(name, message, model=None):
     if p.get("native") == "anthropic":
         data = _post(env_base(name) + "/messages",
                      {"model": model, "max_tokens": 1024,
-                      "messages": [{"role": "user", "content": message}]},
+                      "messages": (history or [])+[{"role": "user", "content": message}]},
                      {"x-api-key": key, "anthropic-version": "2023-06-01"})
         return "".join(b.get("text", "") for b in data.get("content", []))
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     data = _post(env_base(name) + "/chat/completions",
                  {"model": model, "messages": [
-                     {"role": "system", "content": "You are SENZO, a helpful personal AI assistant. Reply in the user's language, simple and clear."},
-                     {"role": "user", "content": message}]}, headers)
+                     {"role": "system", "content": "You are SENZO, a helpful personal AI assistant. Reply in the user's language, simple and clear."+_memory_ctx()}]
+                     +(history or [])+[{"role": "user", "content": message}]}, headers)
     return data["choices"][0]["message"]["content"]
 
-def chat(message, preferred=None, model=None):
+def _memory_ctx():
+    try:
+        m=store.list_memory(10)
+        return (" User ki saved memory: "+"; ".join(x["text"] for x in m)) if m else ""
+    except Exception: return ""
+def chat(message, preferred=None, model=None, history=None):
     """Try fallback chain; if nothing configured/reachable, clearly-labelled mock echo."""
     errors = []
     for name in fallback_chain(preferred):
@@ -69,7 +79,7 @@ def chat(message, preferred=None, model=None):
         if p["needs_key"] and not store.get_secret(name):
             continue
         try:
-            reply = call_provider(name, message, model if name == preferred else None)
+            reply = call_provider(name, message, model if name == preferred else None, history)
             store.audit("chat", f"provider={name} label={p['label']}")
             return {"reply": reply, "provider": name, "label": p["label"],
                     "model": model or env_model(name), "mock": False, "errors": errors}

@@ -398,3 +398,32 @@ def test_full_check_aliases_and_jobs_api():
     assert c.post("/api/screen/permission", json={"enabled": False}).status_code == 200
     r = c.post("/api/jobs", json={"goal": "alias report"})
     assert r.status_code == 200 and r.json()["job"]["title"] == "alias report"
+
+def _client():
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    return TestClient(app)
+
+def test_memory_crud():
+    client=_client()
+    r=client.post("/api/memory",json={"text":"mera naam Mohsin hai"}); assert r.status_code==200
+    mid=r.json()["id"]; assert any(m["id"]==mid for m in client.get("/api/memory").json()["memory"])
+    assert client.delete(f"/api/memory/{mid}").json()["ok"] is True
+    assert client.post("/api/memory",json={"text":"  "}).status_code==400
+
+def test_model_switching():
+    client=_client()
+    r=client.post("/api/providers/model",json={"provider":"gemini","model":"gemini-flash-lite-latest"})
+    assert r.json()["model"]=="gemini-flash-lite-latest"
+    assert client.post("/api/providers/model",json={"provider":"nope","model":"x"}).status_code==400
+
+def test_github_validation_and_status():
+    client=_client()
+    assert client.get("/api/github/repo",params={"repo":"bad repo!"}).status_code==400
+    st=client.get("/api/github/status").json(); assert "configured" in st and "token" not in str(st).lower().split("note")[0]
+
+def test_chat_history_and_security_headers():
+    client=_client()
+    r=client.post("/api/chat",json={"message":"aur batao","history":[{"role":"user","content":"hi"},{"role":"assistant","content":"hello"}]})
+    assert r.status_code==200 and r.json()["mock"] is True
+    assert r.headers.get("x-content-type-options")=="nosniff"

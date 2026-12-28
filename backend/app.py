@@ -3,7 +3,7 @@ import os
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import AliasChoices, BaseModel, Field
-from . import agents, commands, control, desktop, hardware, jobs, providers, registry, store, tools
+from . import agents, commands, control, desktop, github_api, hardware, jobs, providers, registry, store, tools
 import time as _time
 _START=_time.time()
 jobs.recover()
@@ -16,13 +16,20 @@ if os.path.exists(_env):
         if line and not line.startswith("#") and "=" in line:
             k, v = line.split("=", 1); os.environ.setdefault(k.strip(), v.strip())
 
-app = FastAPI(title="SENZO AI", version="0.4.0")
+app = FastAPI(title="SENZO AI", version="0.5.0")
+@app.middleware("http")
+async def _sec_headers(req, call_next):
+    r = await call_next(req)
+    r.headers["X-Content-Type-Options"]="nosniff"; r.headers["X-Frame-Options"]="DENY"
+    r.headers["Referrer-Policy"]="no-referrer"; r.headers["Cache-Control"]="no-store"
+    return r
 FRONTEND = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "index.html")
 
 class ChatIn(BaseModel):
     message: str
     provider: str | None = None
     model: str | None = None
+    history: list = []
 
 class KeyIn(BaseModel):
     provider: str
@@ -67,7 +74,9 @@ def chat(body: ChatIn):
     if store.emergency_stopped():
         raise HTTPException(423, "Emergency stop ON hai.")
     agents.set_state("architect", "working", body.message)
-    result = providers.chat(body.message, body.provider, body.model)
+    hist=[{"role":h.get("role"),"content":str(h.get("content",""))[:2000]} for h in body.history[-10:]
+          if isinstance(h,dict) and h.get("role") in ("user","assistant") and h.get("content")]
+    result = providers.chat(body.message, body.provider, body.model, hist)
     steps = agents.run_pipeline(body.message)
     store.add_task("chat", body.message, "done" if not result["mock"] else "mock", result["reply"])
     return {**result, "agent_steps": steps}
@@ -319,3 +328,36 @@ def perf():
         import resource; rss=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1)
     except Exception: pass
     return {"uptime_s":round(_time.time()-_START,1),"rss_mb":rss,"note":"Idle orb animation CSS GPU transform/opacity, reduced-motion supported"}
+
+class MemoryIn(BaseModel):
+    text: str = ""
+@app.get("/api/memory")
+def memory_list(): return {"memory": store.list_memory()}
+@app.post("/api/memory")
+def memory_add(body: MemoryIn):
+    try: mid=store.add_memory(body.text)
+    except ValueError as e: raise HTTPException(400,str(e))
+    store.audit("memory_added",body.text[:120]); return {"ok":True,"id":mid,"memory":store.list_memory()}
+@app.delete("/api/memory/{mid}")
+def memory_del(mid:int): return {"ok":store.delete_memory(mid),"memory":store.list_memory()}
+@app.post("/api/memory/clear")
+def memory_clear(): return {"ok":True,"cleared":store.clear_memory()}
+class ModelIn(BaseModel):
+    provider: str; model: str = ""
+@app.post("/api/providers/model")
+def provider_model(body: ModelIn):
+    try: return providers.set_model(body.provider, body.model)
+    except ValueError as e: raise HTTPException(400,str(e))
+@app.get("/api/github/status")
+def gh_status(): return github_api.status()
+@app.get("/api/github/repo")
+def gh_repo(repo: str):
+    try: return github_api.repo(repo)
+    except ValueError as e: raise HTTPException(400,str(e))
+@app.get("/api/github/search")
+def gh_search(q: str):
+    try: return github_api.search(q)
+    except ValueError as e: raise HTTPException(400,str(e))
+@app.post("/api/github/token")
+def gh_token(body: KeyIn):
+    store.set_secret("github", body.key.strip()); return {"ok":True,"configured":bool(body.key.strip())}

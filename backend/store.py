@@ -16,6 +16,7 @@ def _db():
     CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, ts REAL, kind TEXT, title TEXT, status TEXT, result TEXT);
     CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, ts REAL, tool TEXT, params TEXT, status TEXT, result TEXT);
     CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+    CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY, ts REAL, text TEXT);
     CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, ts REAL, title TEXT, status TEXT, step INTEGER, total INTEGER, result TEXT, cancel INTEGER DEFAULT 0);
     """)
     return c
@@ -121,3 +122,17 @@ def recover_jobs():
     """Restart par running jobs queued ho jate hain (recovery), completed nahi bante jhoot se."""
     with _lock,_db() as c:
         cur=c.execute("UPDATE jobs SET status='queued' WHERE status='running'"); return cur.rowcount
+
+def add_memory(text):
+    text=str(text).strip()[:500]
+    if not text: raise ValueError("Memory khaali hai")
+    with _lock,_db() as c:
+        cur=c.execute("INSERT INTO memory(ts,text) VALUES(?,?)",(time.time(),text)); return cur.lastrowid
+def list_memory(limit=50):
+    with _db() as c: return [dict(r) for r in c.execute("SELECT * FROM memory ORDER BY id DESC LIMIT ?",(limit,))]
+def delete_memory(mid):
+    with _lock,_db() as c:
+        cur=c.execute("DELETE FROM memory WHERE id=?",(mid,)); return cur.rowcount>0
+def clear_memory():
+    with _lock,_db() as c:
+        cur=c.execute("DELETE FROM memory"); return cur.rowcount

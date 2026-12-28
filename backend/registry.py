@@ -8,6 +8,8 @@ TOOLS=[
  {"id":"natural_workflow","level":2,"desc":"Multi-step natural command","permission":"control+approval/session-agree","timeout":60,"verify":"step results"},
  {"id":"control_mouse_click","level":2,"desc":"Mouse click","permission":"control","timeout":10,"verify":"dry-run/real label"},
  {"id":"control_type_text","level":2,"desc":"Text type karo","permission":"control","timeout":15,"verify":"step result"},
+ {"id":"github_read","level":1,"desc":"GitHub public repo/search parho","permission":"read-only","timeout":12,"verify":"http status"},
+ {"id":"memory","level":1,"desc":"Saved memory add/list/delete","permission":"local","timeout":5,"verify":"row count"},
  {"id":"control_window_action","level":3,"desc":"Window band/min/max (close=high risk)","permission":"control+confirm","timeout":10,"verify":"step result"},
 ]
 def level(tool,params=None):
