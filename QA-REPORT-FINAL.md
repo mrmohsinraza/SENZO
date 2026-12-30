@@ -15,10 +15,10 @@ Mohsin's Windows laptop.
 | 7 | Wake word + interruption | PARTIAL | Browser wake with backoff, barge-in implemented; real mic test BLOCKED here |
 | 8 | Minimized background tasks continue | PARTIAL | Jobs persist/recover in SQLite; tray/always-on-top needs Tauri Windows build |
 | 9 | Every UI control works, real status | PARTIAL | Provider duplicate-ID bug fixed, orb minimize fixed, JS syntax checked; full click-through needs browser on laptop |
-| 10 | No critical bugs / fake execution | PASS | 40/40 automated tests; mock and dry-run always labelled |
+| 10 | No critical bugs / fake execution | PASS | 41/41 automated tests; mock and dry-run always labelled |
 
 ## Automated tests
-40 passed (pytest). Includes new JARVIS tests: YouTube/notes/report/remember
+41 passed (pytest). Includes new JARVIS tests: YouTube/notes/report/remember
 parsing, verified notes+report files, memory relevance, conversation
 persistence, voice settings persistence, permission scopes with destructive
 confirm, URL allowlist rejection.

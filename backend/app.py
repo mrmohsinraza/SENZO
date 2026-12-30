@@ -19,6 +19,17 @@ if os.path.exists(_env):
 app = FastAPI(title="SENZO AI", version="0.5.0")
 @app.middleware("http")
 async def _sec_headers(req, call_next):
+    # CSRF / DNS-rebinding guard: mutating requests sirf apni local page se.
+    if req.method in ("POST", "PUT", "DELETE", "PATCH"):
+        from urllib.parse import urlparse as _up
+        origin = req.headers.get("origin", "")
+        host = (req.headers.get("host", "") or "").split(":")[0]
+        if host not in ("127.0.0.1", "localhost", "testserver", ""):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Host allowed nahi."}, status_code=403)
+        if origin and _up(origin).hostname not in ("127.0.0.1", "localhost"):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Origin allowed nahi."}, status_code=403)
     r = await call_next(req)
     r.headers["X-Content-Type-Options"]="nosniff"; r.headers["X-Frame-Options"]="DENY"
     r.headers["Referrer-Policy"]="no-referrer"; r.headers["Cache-Control"]="no-store"
@@ -77,6 +88,8 @@ def chat(body: ChatIn):
     hist=[{"role":h.get("role"),"content":str(h.get("content",""))[:2000]} for h in body.history[-10:]
           if isinstance(h,dict) and h.get("role") in ("user","assistant") and h.get("content")]
     result = providers.chat(body.message, body.provider, body.model, hist)
+    store.add_conversation("user", body.message)
+    store.add_conversation("assistant", result["reply"])
     steps = agents.run_pipeline(body.message)
     store.add_task("chat", body.message, "done" if not result["mock"] else "mock", result["reply"])
     return {**result, "agent_steps": steps}

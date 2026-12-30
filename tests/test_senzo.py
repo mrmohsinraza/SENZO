@@ -382,9 +382,9 @@ def test_final_background_job_and_wake():
     jid = r.json()["job"]["id"]
     for _ in range(50):
         j = [x for x in c.get("/api/jobs").json()["jobs"] if x["id"] == jid][0]
-        if j["status"] in ("done", "failed", "cancelled"): break
+        if j["status"] in ("done", "mock", "failed", "cancelled"): break
         time.sleep(0.2)
-    assert j["status"] == "done" and "Report:" in j["result"]
+    assert j["status"] in ("done", "mock") and "Report:" in j["result"]  # mock labelled, fake done nahi
     html = c.get("/").text
     for token in ('id="forb"', "minimizeToOrb", "senzo-orb-pos", "prefers-reduced-motion", "compactSend"):
         assert token in html
@@ -510,3 +510,16 @@ def test_open_url_allowlist(client):
         desktop.launch_url("https://evil.example.com/phish")
     with _pt.raises(PermissionError):
         desktop.launch_url("file:///etc/passwd")
+
+
+def test_p0_destructive_hotkey_order_and_url_injection():
+    from backend import control, desktop
+    assert control.is_destructive("hotkey", {"keys": ["w", "ctrl"]})
+    assert control.is_destructive("hotkey", {"keys": ["f4", "alt"]})
+    assert control.is_destructive("hotkey", {"keys": ["ctrl", "shift", "w"]})
+    import pytest as _pt
+    with _pt.raises(PermissionError):
+        desktop.launch_url("https://www.youtube.com/watch?v=x&calc.exe")
+    from backend.commands import parse_natural_command as P
+    plan = P("excel band kar do")
+    assert not any(s["action"] == "app_launch" for s in plan["steps"])

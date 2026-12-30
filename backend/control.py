@@ -83,10 +83,16 @@ def _coord(params, name, limit):
 def is_destructive(action, params):
     if action == "window_action" and params.get("window") == "close":
         return True
-    if action == "key_press" and params.get("key") == "delete":
+    if action == "key_press" and params.get("key") in ("delete",):
         return True
     if action == "hotkey":
-        return tuple(params.get("keys") or ()) in DESTRUCTIVE_HOTKEYS
+        keys = {str(k).lower() for k in (params.get("keys") or [])}
+        if "f4" in keys and "alt" in keys:
+            return True
+        if keys & {"w", "q"} and keys & {"ctrl", "alt"}:
+            return True
+        if "x" in keys and "ctrl" in keys:  # cut
+            return True
     return False
 
 def validate(action, params):
@@ -109,6 +115,8 @@ def validate(action, params):
         amt = params.get("amount")
         if not isinstance(amt, (int, float)) or isinstance(amt, bool) or amt == 0 or abs(amt) > 2000:
             raise ValueError("amount -2000..2000 (0 ke ilawa) ho. Positive upar, negative neeche.")
+        if (params.get("x") is None) != (params.get("y") is None):
+            raise ValueError("scroll ke liye x aur y dono ya dono nahi.")
         _coord(params, "x", max_x); _coord(params, "y", max_y)
     if action == "type_text":
         text = params.get("text", "")

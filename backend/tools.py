@@ -196,7 +196,7 @@ def execute(tool, params):
                 results.append(f"Yaad rakh liya (memory #{mid}): {step['text']}")
             elif step["action"] == "note_create":
                 import datetime as _dt
-                stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+                import uuid as _uuid; stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + _uuid.uuid4().hex[:6]
                 rel = f"notes/note-{stamp}.txt"
                 full = _safe_path(rel)
                 os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -210,7 +210,7 @@ def execute(tool, params):
                                f"({os.path.getsize(full)} bytes, verified)")
             elif step["action"] == "report_create":
                 import csv as _csv, datetime as _dt, io as _io
-                stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+                import uuid as _uuid; stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + _uuid.uuid4().hex[:6]
                 rel = f"reports/report-{stamp}.csv"
                 full = _safe_path(rel)
                 os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -247,6 +247,14 @@ def decide(aid, approve):
         raise KeyError("Approval nahi mila")
     if ap["status"] != "pending":
         raise ValueError(f"Approval pehle hi {ap['status']} hai")
+    if approve:
+        claim = store.claim_approval(aid)
+        if claim != "claimed":
+            raise ValueError(f"Approval {claim} hai, dobara nahi chalega.")
+        from . import registry as _reg
+        if not _reg.enabled(ap["tool"]):
+            store.set_approval(aid, "failed", "Tool band kar diya gaya tha.")
+            return {"status": "failed", "result": "Tool band hai, execute nahi kiya."}
     if not approve:
         store.set_approval(aid, "rejected"); store.audit("approval_rejected", f"#{aid}")
         return {"status": "rejected", "result": "User ne mana kar diya."}

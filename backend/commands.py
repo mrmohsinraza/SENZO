@@ -179,6 +179,10 @@ def _special_intent(msg):
         content = q.group(1).strip() if q else ""
         if not content and ":" in msg:
             content = msg.split(":", 1)[1].strip()
+        if not content:
+            m2 = re.search(r"notes?\s+(?:banao|bana\s*do|likho)?\s*(.+)$", msg, re.I)
+            if m2 and len(m2.group(1).strip()) > 3:
+                content = m2.group(1).strip()
         steps = [{"action": "note_create", "content": content}]
         return {"app": None, "text": content or None, "intent": "notes",
                 "steps": steps, "summary": "1) Notes file banao aur save karo",
@@ -244,8 +248,11 @@ def parse_natural_command(message):
         cl_apps = _find_apps(clause)
         cl_open = bool(OPEN_RE.search(clause))
         cl_write = WRITE_RE.search(clause)
+        cl_close = bool(re.search(r"\b(band|close)\b", clause, re.I))
         for app in cl_apps:
-            if (cl_open or cl_write or app not in launched) and app not in launched:
+            if cl_close and not cl_open:
+                continue
+            if (cl_open or cl_write) and app not in launched:
                 add({"action": "app_launch", "app": app}, f"{app} kholo")
                 launched.add(app)
                 if text or has_key or has_hotkey:
@@ -288,7 +295,8 @@ def parse_natural_command(message):
     # Wait sirf tab jab us ke baad asal kaam ho
     while steps and steps[-1]["action"] == "wait":
         steps.pop(); labels.pop()
+    steps, labels = steps[:8], labels[:8]
     summary = "  ".join(f"{i+1}) {label}" for i, label in enumerate(labels))
     return {"app": apps[0] if apps else None, "text": text or None,
-            "steps": steps[:8], "summary": summary,
+            "steps": steps, "summary": summary,
             "needs_control": any(s["action"] in CONTROL_ACTIONS for s in steps)}

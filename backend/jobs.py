@@ -20,7 +20,7 @@ def _run(jid,title):
         # VERIFY independent QA: file exists + non-empty
         agents.set_state("qa","working",title)
         ok=os.path.exists(path) and os.path.getsize(path)>50
-        store.update_job(jid,step=4,status="done" if ok else "failed",
+        store.update_job(jid,step=4,status=("mock" if r.get("mock") else "done") if ok and not store.get_job(jid)["cancel"] else "cancelled" if store.get_job(jid)["cancel"] else "failed",
             result=(f"Report: workspace_files/reports/job-{jid}.md ({os.path.getsize(path)} bytes), mock={r.get('mock')}" if ok else "QA verify fail"))
         agents.set_state("qa","done" if ok else "error",title); store.audit("job_done",f"#{jid} ok={ok}")
     except Exception as e:

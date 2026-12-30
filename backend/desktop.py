@@ -108,13 +108,19 @@ def launch_url(url):
     p = urlparse(str(url).strip())
     if p.scheme not in ("http", "https") or not p.netloc:
         raise PermissionError("Sirf http/https URL khul sakta hai.")
+    if any(ch in str(url) for ch in '&|<>^%"\' \t\n'):
+        raise PermissionError("URL mein unsafe characters hain.")
     if p.hostname not in ALLOWED_URL_HOSTS:
         raise PermissionError(
             f"Ye site allowlist mein nahi: {p.hostname}. "
             f"Allowed: {sorted(ALLOWED_URL_HOSTS)}")
     key = _os_key()
     if key == "win":
-        cmd = ["cmd", "/c", "start", "", url]
+        os.startfile(url)  # noqa: S606 - allowlisted URL, no shell
+        store.audit("url_launched", url)
+        return f"Browser mein khol diya: {url}"
+    if False:
+        cmd = []
     elif key == "darwin":
         cmd = ["open", url]
     else:

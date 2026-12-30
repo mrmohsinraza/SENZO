@@ -192,10 +192,7 @@ def search_memory(query="", limit=20):
     return [r for _, r in scored[:limit]]
 
 def relevant_memory(query, limit=5):
-    hits = search_memory(query, limit)
-    if hits:
-        return hits
-    return list_memory(3)
+    return search_memory(query, limit)
 
 def update_memory(mid, text):
     text = str(text).strip()[:500]
@@ -218,3 +215,18 @@ def has_scope(scope):
     return scope in _permission_scopes
 def permission_scopes():
     return sorted(_permission_scopes)
+
+
+def claim_approval(aid, max_age_s=600):
+    """Atomic pending->executing claim; stale approvals expire."""
+    with _lock, _db() as c:
+        row = c.execute("SELECT ts,status FROM approvals WHERE id=?", (aid,)).fetchone()
+        if not row:
+            return "missing"
+        if row["status"] != "pending":
+            return row["status"]
+        if time.time() - row["ts"] > max_age_s:
+            c.execute("UPDATE approvals SET status='expired' WHERE id=? AND status='pending'", (aid,))
+            return "expired"
+        cur = c.execute("UPDATE approvals SET status='executing' WHERE id=? AND status='pending'", (aid,))
+        return "claimed" if cur.rowcount else "taken"

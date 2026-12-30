@@ -42,7 +42,7 @@ def fallback_chain(preferred=None):
         chain = [preferred] + [c for c in chain if c != preferred]
     return chain
 
-def _post(url, payload, headers, timeout=25):
+def _post(url, payload, headers, timeout=12):
     req = urllib.request.Request(url, data=json.dumps(payload).encode(),
                                  headers={"Content-Type": "application/json", **headers})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -56,6 +56,7 @@ def call_provider(name, message, model=None, history=None):
     if p.get("native") == "anthropic":
         data = _post(env_base(name) + "/messages",
                      {"model": model, "max_tokens": 1024,
+                      "system": "You are SENZO, Mohsin's fast personal desktop agent. Reply in the user's language, short and clear." + _memory_ctx(message),
                       "messages": (history or [])+[{"role": "user", "content": message}]},
                      {"x-api-key": key, "anthropic-version": "2023-06-01"})
         return "".join(b.get("text", "") for b in data.get("content", []))
@@ -83,7 +84,8 @@ def chat(message, preferred=None, model=None, history=None):
             reply = call_provider(name, message, model if name == preferred else None, history)
             store.audit("chat", f"provider={name} label={p['label']}")
             return {"reply": reply, "provider": name, "label": p["label"],
-                    "model": model or env_model(name), "mock": False, "errors": errors}
+                    "model": (model if name == preferred and model else env_model(name)),
+                    "mock": False, "errors": errors}
         except Exception as e:  # noqa: BLE001 - fallback is the point
             errors.append(f"{name}: {e or type(e).__name__}")
             store.audit("provider_failed", f"{name}: {str(e or type(e).__name__).replace(chr(60),chr(40)).replace(chr(62),chr(41))}")
