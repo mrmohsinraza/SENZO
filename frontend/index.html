@@ -390,6 +390,10 @@ body:has(.overlay.open) #forb,body:has(.overlay.open) #compact{visibility:hidden
 const $=id=>document.getElementById(id);
 let sessionAgreed=false;
 let lang='en',speaking=false,speakOn=true,wakeOn=false,recog=null,screenOn=false,emergency=false,wizStep=1;
+let voiceCfg={voice_name:'',rate:0.95,pitch:0.8,continuous:false};let _voices=[];
+function cacheVoices(){try{_voices=speechSynthesis.getVoices()||[]}catch(e){}}
+if(window.speechSynthesis){cacheVoices();speechSynthesis.onvoiceschanged=cacheVoices}
+function setOrb(s){window._orbLocal=(s!=='idle');if(window.setOrbState)setOrbState(s);const l=$('listenlabel');if(l)l.textContent=s.toUpperCase()}
 let provCache=[],agentCache=[],auditCache=[],taskCache=[],approvalCache=[],hwCache=null,openProv=null,activeView='overview';
 const VOICE={en:'en-US',ur:'ur-PK',hi:'hi-IN',hinglish:'ur-PK'};
 const I18N={
@@ -600,16 +604,18 @@ function appCommand(m){
  if(!/(open|launch|start|kholo|khol do|chalao|کھولو|खोलो)/i.test(m))return null;
  const hit=APP_CMDS.find(([,re])=>re.test(m));return hit?hit[0]:null}
 let chatHistory=[];
-async function send(){const m=$('msg').value.trim();if(!m)return;$('msg').value='';addMsg(m,'me');
+let _sending=false;
+async function send(){if(_sending)return;const m=$('msg').value.trim();if(!m)return;_sending=true;try{return await _sendInner(m)}finally{_sending=false}}
+async function _sendInner(m){$('msg').value='';addMsg(m,'me');
  /* Natural command pehle backend se parse karo: "Excel kholo phir usme Mohsin likho"
     ek hi approval mein app launch + wait + type ho jata hai. */
  try{const cmd=await post('/api/commands/request',{message:m});
   if(cmd.matched){
-   if(cmd.needs_text){addMsg(cmd.summary,'senzo');return}
+   if(cmd.needs_text){addMsg(cmd.summary,'senzo');if(speakOn)speak(cmd.summary);return}
    if(cmd.needs_permission){addMsg(cmd.summary+'\n'+cmd.detail,'senzo');
     $('status').textContent='Control permission ON karo — Workflows panel khul raha hai.';
     setTimeout(()=>openPanel('workflows'),350);return}
-   if(cmd.status==='executed'||cmd.status==='failed'){addMsg('Plan: '+cmd.summary+'\n'+(cmd.result||cmd.status),'senzo');
+   if(cmd.status==='executed'||cmd.status==='failed'){addMsg('Plan: '+cmd.summary+'\n'+(cmd.result||cmd.status),'senzo');if(speakOn)speak(cmd.status==='executed'?'Ho gaya bhai.':'Kaam nahi hua bhai, wajah screen par hai.');setOrb(cmd.status==='executed'?'idle':'error');
     $('status').textContent=cmd.status==='executed'?'Ho gaya — session agree ON hai, approval nahi laga.':'Kaam nahi hua, wajah upar hai.';
     refresh();return}
    if(cmd.approval_id){addMsg('Plan: '+cmd.summary+'\nApproval #'+cmd.approval_id+
@@ -618,12 +624,12 @@ async function send(){const m=$('msg').value.trim();if(!m)return;$('msg').value=
     $('status').textContent='Approval chahiye — Approve dabao.';
     refresh();setTimeout(()=>openPanel('approvals'),350);return}
   }}catch(e){/* parse fail ho to normal chat */}
- $('status').textContent=T().thinking;speaking=true;
+ $('status').textContent=T().thinking;speaking=true;setOrb('thinking');
  try{const r=await post('/api/chat',{message:m,provider:$('provsel').value||null,history:chatHistory.slice(-10)});chatHistory.push({role:'user',content:m},{role:'assistant',content:r.reply||''});
   $('status').textContent=r.mock?T().mock:'Provider: '+r.provider+' ('+r.label+') · '+r.model;
   addMsg(r.reply||r.detail||'Error','senzo');if(speakOn&&r.reply)speak(r.reply);
  }catch(e){addMsg('Error: '+e.message,'senzo')}
- speaking=false;refresh()}
+ speaking=false;if(!window.speechSynthesis||!speechSynthesis.speaking)setOrb('idle');refresh()}
 async function toolReq(tool,params){const r=await post('/api/tools/request',{tool,params});
  if(r.status==='executed'||r.status==='failed'){toast(r.status);addMsg(r.status+' — '+(r.result||''),'senzo')}
  else if(r.approval_id){toast(T().approvalAsked(r.approval_id));addMsg(T().approvalAsked(r.approval_id),'senzo')}
@@ -641,32 +647,32 @@ async function toggleAgree(){if(!sessionAgreed&&!confirm('Ek dafa agree karo?\n\
  addMsg(sessionAgreed?'Agree ON hai bhai. Ab command bolo, approval nahi lagega. Destructive kaam par phir bhi confirm karunga.':'Agree band hai. Ab har kaam par approval lagega.','senzo');refresh()}
 async function estop(){const h=await j('/api/health');
  if(h.emergency_stop){await post('/api/emergency-resume');emergency=false;toast(T().resumed)}
- else{await post('/api/emergency-stop');emergency=true;sessionAgreed=false;updateAgree();toast(T().stopped);speechSynthesis&&speechSynthesis.cancel()}
+ else{await post('/api/emergency-stop');emergency=true;sessionAgreed=false;updateAgree();toast(T().stopped);speechSynthesis&&speechSynthesis.cancel();wakeOn=false;try{recog&&recog.stop()}catch(e){}try{micRec&&micRec.stop()}catch(e){}setOrb('error')}
  updateEstop();refresh()}
 function updateEstop(){$('estop').innerHTML='■ '+esc(emergency?T().resume:T().estop);
  $('listenlabel').textContent=emergency?'STOPPED':T().listening}
 /* providers */
-function provRow(x){const[ic,col]=PICON[x.name]||['◆','#bae6fd'];
+function provRow(x,scope){scope=scope||'main';const[ic,col]=PICON[x.name]||['◆','#bae6fd'];
  const on=x.configured;
- return `<button class="prov ${openProv===x.name?'sel':''}" onclick="toggleProv('${x.name}')">
+ return `<button class="prov ${openProv===x.name?'sel':''}" onclick="toggleProv('${x.name}','${scope}')">
   <span class="picon" style="color:${col}">${ic}</span>
   <span><b>${PNAME[x.name]||x.name}</b><span class="model">${esc(x.model)}</span></span>
   <span class="meta"><span class="tag ${x.label==='Paid'?'paid':''}">${x.label}</span><br>
   <span class="${on?'online':'offline'}"><i></i>${on?(x.needs_key?T().online:'Local · Test dabao'):T().offline}</span></span></button>
  <div class="prov-tools ${openProv===x.name?'open':''}">
-  ${x.needs_key?`<input id="key-${x.name}" type="password" placeholder="API key ${x.key_masked?'('+x.key_masked+')':''}">
-   <button class="btn" onclick="saveKey('${x.name}')">${T().save}</button>`:''}
-  <input id="model-${x.name}" placeholder="Model badlo (khaali = default)" value="">
-  <button class="ghost" onclick="saveModel('${x.name}')">Model set</button>
+  ${x.needs_key?`<input id="key-${scope}-${x.name}" type="password" placeholder="API key ${x.key_masked?'('+x.key_masked+')':''}">
+   <button class="btn" onclick="saveKey('${x.name}','${scope}')">${T().save}</button>`:''}
+  <input id="model-${scope}-${x.name}" placeholder="Model badlo (khaali = default)" value="">
+  <button class="ghost" onclick="saveModel('${x.name}','${scope}')">Model set</button>
   <button class="ghost" onclick="testProv('${x.name}')">${T().test}</button>
   <button class="ghost" onclick="useProv('${x.name}')">${T().autoRoute.replace(' ⌄','')}</button>
  </div>`}
-function toggleProv(n){openProv=openProv===n?null:n;renderProviders()}
+function toggleProv(n,scope){openProv=openProv===n?null:n;renderProviders();if(scope==='modal'&&$('overlay').classList.contains('open'))openPanel('providers')}
 function useProv(n){$('provsel').value=n;toast((PNAME[n]||n)+' select ho gaya.');closePanel();$('msg').focus()}
-async function saveKey(name){const k=$('key-'+name).value.trim();
+async function saveKey(name,scope){const k=($('key-'+(scope||'main')+'-'+name)||{}).value?.trim()||'';
  await post('/api/providers/key',{provider:name,key:k});
  toast((PNAME[name]||name)+' key '+(k?'save ho gayi.':'hata di gayi.'));refresh()}
-async function saveModel(name){const m=$('model-'+name).value.trim();const r=await post('/api/providers/model',{provider:name,model:m});
+async function saveModel(name,scope){const m=($('model-'+(scope||'main')+'-'+name)||{}).value?.trim()||'';const r=await post('/api/providers/model',{provider:name,model:m});
  toast((PNAME[name]||name)+' model: '+r.model);refresh()}
 async function testProv(name){toast((PNAME[name]||name)+' test ho raha hai…');
  const r=await post('/api/providers/'+name+'/validate');
@@ -674,7 +680,7 @@ async function testProv(name){toast((PNAME[name]||name)+' test ho raha hai…');
  toast(m);addMsg(m,'senzo');refresh()}
 function renderProviders(){
  const typing=document.activeElement&&document.activeElement.id&&document.activeElement.id.startsWith('key-');
- if(!typing)$('providers').innerHTML=provCache.map(provRow).join('');
+ if(!typing)$('providers').innerHTML=provCache.map(x=>provRow(x,'main')).join('');
  const sel=$('provsel'),cur=sel.value;
  sel.innerHTML=`<option value="">${T().auto}</option>`+provCache.map(x=>`<option value="${x.name}">${PNAME[x.name]||x.name} (${x.label})</option>`).join('');
  sel.value=cur;
@@ -712,9 +718,31 @@ async function refresh(manual){
   if(manual)toast('Refresh ho gaya — sab live hai.');
  }catch(e){if(manual)toast('Backend se rabta nahi hua. Server chal raha hai?')}}
 /* voice */
-function speak(t){try{const u=new SpeechSynthesisUtterance(t.replace(/\[MOCK[^\]]*\]/,''));
- u.lang=VOICE[lang];const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(VOICE[lang].slice(0,2)));
- if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function pickVoice(){cacheVoices();const want=VOICE[lang];
+ if(voiceCfg.voice_name){const v=_voices.find(v=>v.name===voiceCfg.voice_name);if(v)return v}
+ const score=v=>{let n=0;if(v.lang===want)n+=40;else if(v.lang&&v.lang.startsWith(want.slice(0,2)))n+=20;
+  if(/natural|neural|google|microsoft/i.test(v.name))n+=8;
+  if(/david|daniel|christopher|eric|guy|male|aslam|asad/i.test(v.name))n+=6;
+  if(v.default)n+=2;return n};
+ return [..._voices].sort((a,b)=>score(b)-score(a))[0]}
+function speak(t){try{if(!window.speechSynthesis)return;
+ const clean=String(t).replace(/\[MOCK[^\]]*\]/g,'').replace(/[*_`#>]/g,'')
+  .replace(/https?:\/\/\S+/g,'link').trim();if(!clean)return;
+ speechSynthesis.cancel();
+ const chunks=clean.match(/[^.!?\u06D4]+[.!?\u06D4]?/g)||[clean];
+ const parts=[];let buf='';chunks.forEach(c=>{if((buf+c).length>180&&buf){parts.push(buf);buf=c}else buf+=c});if(buf)parts.push(buf);
+ setOrb('speaking');let left=parts.length;
+ parts.forEach(part=>{const u=new SpeechSynthesisUtterance(part.trim());
+  u.lang=VOICE[lang];u.rate=voiceCfg.rate||0.95;u.pitch=voiceCfg.pitch??0.8;
+  const v=pickVoice();if(v)u.voice=v;
+  u.onend=u.onerror=()=>{if(--left<=0){setOrb('idle');if(voiceCfg.continuous&&!micActive&&!emergency)setTimeout(()=>micToggle(),350)}};
+  speechSynthesis.speak(u)})}catch(e){setOrb('idle')}}
+async function loadVoiceCfg(){try{const r=await j('/api/voice/settings');
+ voiceCfg={voice_name:r.voice_name||'',rate:r.rate||0.95,pitch:r.pitch??0.8,continuous:!!r.continuous};
+ speakOn=r.speak!==false}catch(e){}}
+async function saveVoiceCfg(){await post('/api/voice/settings',{voice_name:voiceCfg.voice_name,
+ rate:voiceCfg.rate,pitch:voiceCfg.pitch,speak:speakOn,continuous:voiceCfg.continuous,wake:wakeOn})}
+function previewVoice(){speak(lang==='en'?'SENZO online. How can I assist you, Mohsin?':'SENZO online hai bhai, bolo kya karna hai.')}
 let micRec=null,micActive=false;
 function micStopUI(){$('mic').textContent='🎙';$('mic').style.background='';micActive=false;speaking=false}
 function micToggle(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -724,18 +752,18 @@ function micToggle(){const SR=window.SpeechRecognition||window.webkitSpeechRecog
  if(wakeOn)wakeToggle();
  if(window.speechSynthesis)speechSynthesis.cancel();
  const r=new SR();micRec=r;r.lang=VOICE[lang];r.interimResults=true;r.continuous=true;r.maxAlternatives=1;
- let finalText='';
- $('mic').textContent='🔴';$('mic').style.background='rgba(251,77,109,.25)';micActive=true;speaking=true;
+ let finalText='',interimText='';
+ setOrb('listening');$('mic').textContent='🔴';$('mic').style.background='rgba(251,77,109,.25)';micActive=true;speaking=true;
  $('status').textContent='🎙 Sun raha hoon… poori baat bolo, rukne par khud bhej dunga';$('msg').placeholder='🎙 Sun raha hoon…';
  let silenceTimer=null;
  const armSilence=()=>{clearTimeout(silenceTimer);
-  silenceTimer=setTimeout(()=>{if(micActive&&micRec)micRec.stop()},2800)};
+  silenceTimer=setTimeout(()=>{if(micActive&&micRec)micRec.stop()},finalText?4000:8000)};
  armSilence();
  r.onresult=e=>{let interim='';
   for(let i=e.resultIndex;i<e.results.length;i++){
    if(e.results[i].isFinal)finalText+=(finalText?' ':'')+e.results[i][0].transcript.trim();
    else interim+=e.results[i][0].transcript}
-  $('msg').value=(finalText+(interim?' '+interim:'')).trim();armSilence()};
+  interimText=interim;$('msg').value=(finalText+(interim?' '+interim:'')).trim();armSilence()};
  r.onerror=e=>{micStopUI();
   const why={'not-allowed':'Mic permission band hai. Chrome address bar ke mic/lock icon se Allow karo.',
    'service-not-allowed':'Mic permission band hai. Chrome settings mein microphone Allow karo.',
@@ -745,19 +773,31 @@ function micToggle(){const SR=window.SpeechRecognition||window.webkitSpeechRecog
    'aborted':'Voice band kar di.'}[e.error]||T().micFail;
   $('status').textContent=why;toast(why);if(e.error!=='aborted')addMsg(why,'senzo')};
  r.onend=()=>{const was=micActive;micStopUI();$('msg').placeholder=T().askPh;
-  if(finalText.trim()){ $('msg').value=finalText.trim();send() }
+  const heard=(finalText||interimText).trim();setOrb('idle');
+  if(heard){ $('msg').value=heard;send() }
   else if(was&&$('status').textContent.startsWith('🎙'))$('status').textContent=T().micFail};
  try{r.start()}catch(e){micStopUI();toast(T().micFail)}}
+let _wakeBackoff=1000;
 function wakeToggle(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){toast(T().micNo);return}
- wakeOn=!wakeOn;toast(wakeOn?T().wakeOn:T().wakeOff);
+ if(!SR||!window.isSecureContext){toast(T().micNo+' (localhost/HTTPS Chrome/Edge)');return}
+ wakeOn=!wakeOn;saveVoiceCfg();toast(wakeOn?T().wakeOn:T().wakeOff);
  $('wavebtn').style.color=wakeOn?'var(--cyan)':'';
- if(!wakeOn){recog&&recog.stop();return}
- recog=new SR();recog.lang='en-US';recog.continuous=true;
- recog.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.toLowerCase();
-  if(t.includes('senzo')){const cmd=t.split('senzo').pop().trim();
-   if(cmd){$('msg').value=cmd;send()}else{$('status').textContent=T().listening;micToggle()}}};
- recog.onend=()=>{if(wakeOn)try{recog.start()}catch(e){}};recog.start()}
+ if(!wakeOn){try{recog&&recog.stop()}catch(e){}return}
+ const startWake=()=>{if(!wakeOn||micActive)return;
+  recog=new SR();recog.lang=VOICE[lang]==='ur-PK'?'ur-PK':'en-US';recog.continuous=true;recog.interimResults=false;
+  recog.onresult=e=>{const t=e.results[e.results.length-1][0].transcript;
+   const low=t.toLowerCase();const hit=['senzo','senso','sainzo','سینزو','सेन्ज़ो'].find(w=>low.includes(w));
+   if(!hit)return;_wakeBackoff=1000;
+   const cmd=t.slice(low.indexOf(hit)+hit.length).trim(" ,:;-");
+   try{recog.stop()}catch(e){}
+   if(cmd){$('msg').value=cmd;send().finally(()=>{if(wakeOn)setTimeout(startWake,600)})}
+   else{$('status').textContent=T().listening;setTimeout(()=>micToggle(),250)}};
+  recog.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+    wakeOn=false;$('wavebtn').style.color='';toast('Mic permission band hai, wake word band kar diya.')}};
+  recog.onend=()=>{if(wakeOn&&!micActive){setTimeout(startWake,_wakeBackoff);
+   _wakeBackoff=Math.min(30000,_wakeBackoff*2)}};
+  try{recog.start()}catch(e){setTimeout(startWake,_wakeBackoff)}};
+ startWake()}
 /* screen */
 async function screenToggle(){const cur=await j('/api/screen/permission');
  const r=await post('/api/screen/permission',{on:!cur.screen_permission});
@@ -791,7 +831,7 @@ async function openPanel(name){
  const[title,sub]=T().panels[name]||[name,''];
  $('modal-title').textContent=title;$('modal-sub').textContent=sub;
  const B=$('modal-body');B.innerHTML='<p class="empty">…</p>';$('overlay').classList.add('open');
- if(name==='providers'){B.innerHTML=provCache.map(provRow).join('')
+ if(name==='providers'){B.innerHTML=provCache.map(x=>provRow(x,'modal')).join('')
   +`<p class="empty" style="margin-top:10px">Fallback chain upar wale panel mein dikhti hai. Key save karne ke baad Test dabao.</p>`}
  else if(name==='agents'){B.innerHTML=AGENTS_UI.map((u,i)=>{const s=agentCache[i]||{};
   return `<div class="kv"><span>${u[0]} ${u[1]} — ${u[2]}</span><b>${esc(s.status||'idle')}</b></div>`}).join('')
@@ -840,7 +880,9 @@ async function openPanel(name){
  else if(name==='memory'){B.innerHTML=
   `<h3 style="margin:0 0 6px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">SAVED MEMORY</h3>
    <div style="display:flex;gap:8px;margin-bottom:10px"><input id="mem-text" placeholder="Yaad rakho: maslan mera naam Mohsin hai" style="flex:1">
-   <button class="btn" onclick="addMemory()">+ Yaad rakho</button></div><div id="mem-list"><p class="empty">…</p></div>`
+   <button class="btn" onclick="addMemory()">+ Yaad rakho</button></div>
+   <div style="display:flex;gap:8px;margin-bottom:10px"><input id="mem-q" placeholder="Memory search karo" style="flex:1">
+   <button class="ghost" onclick="searchMemory()">Search</button></div><div id="mem-list"><p class="empty">…</p></div>`
   +
   `<h3 style="margin:0 0 6px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">${T().tasks.toUpperCase()}</h3>`
   +(taskCache.slice(0,10).map(x=>`<div class="list-item">[${esc(x.status)}] ${esc(x.title)}</div>`).join('')||`<p class="empty">${T().noActivity}</p>`)
@@ -861,7 +903,17 @@ async function openPanel(name){
   B.innerHTML=`<label>Language</label><select onchange="setLang(this.value)">
     ${['en','ur','hi','hinglish'].map(l=>`<option value="${l}" ${l===lang?'selected':''}>${{en:'English',ur:'اردو',hi:'हिन्दी',hinglish:'Hinglish'}[l]}</option>`).join('')}</select>`
    +toggleRow(T().wf.speak,'Chrome / Edge voice',speakOn,'speakToggle()')
-   +toggleRow(T().wf.wake,'"SENZO" bolo, sunna shuru',wakeOn,'wakeToggle();openPanel(\'settings\')')
+   +toggleRow(T().wf.wake,'"SENZO" bolo, sunna shuru (Chrome/Edge tab open rehna chahiye)',wakeOn,'wakeToggle();openPanel(\'settings\')')
+   +toggleRow('Continuous listening','Jawab ke baad khud sunna shuru kare',voiceCfg.continuous,'toggleContinuous()')
+   +`<h3 style="margin:18px 0 8px;font-size:12px;letter-spacing:.2em;color:var(--cyan)">VOICE — DEEP CINEMATIC PRESET</h3>
+     <label>Awaz chuno</label><select id="voice-sel" onchange="setVoiceName(this.value)">
+     <option value="">Auto best voice</option>${_voices.map(v=>`<option value="${esc(v.name)}" ${v.name===voiceCfg.voice_name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select>
+     <label>Speed <span id="rate-val">${voiceCfg.rate}</span></label>
+     <input type="range" min="0.5" max="1.6" step="0.05" value="${voiceCfg.rate}" oninput="setVoiceRate(this.value)" style="width:100%">
+     <label>Pitch (kam = gehri awaz) <span id="pitch-val">${voiceCfg.pitch}</span></label>
+     <input type="range" min="0" max="1.6" step="0.05" value="${voiceCfg.pitch}" oninput="setVoicePitch(this.value)" style="width:100%">
+     <button class="btn" onclick="previewVoice()">▶ Voice preview suno</button>
+     <p class="empty">Asal awaz tumhare Windows/Chrome ki voices par hai. Deep preset pitch 0.8, speed 0.95 hai.</p>`
    +toggleRow(T().wf.screenPerm,'OFF ho to screenshot kabhi nahi lega',screenOn,'screenToggle()')
    +toggleRow('Ek dafa agree (session)','Commands bina approval, destructive phir bhi confirm',sessionAgreed,'toggleAgree()')
    +toggleRow('Control permission','Mouse/keyboard — OFF ho to kabhi nahi chalega',controlOn,'controlToggle()')
@@ -907,6 +959,8 @@ async function openPanel(name){
 async function loadMemory(){const el=$('mem-list');if(!el)return;try{const r=await j('/api/memory');
  el.innerHTML=(r.memory||[]).map(x=>`<div class="list-item">🧠 ${esc(x.text)} <button class="ghost" onclick="delMemory(${x.id})">Delete</button></div>`).join('')||'<p class="empty">Abhi kuch yaad nahi. Upar likh kar save karo.</p>'}catch(e){el.innerHTML='<p class="empty">Memory load nahi hui</p>'}}
 async function addMemory(){const t=$('mem-text').value.trim();if(!t)return;await post('/api/memory',{text:t});toast('Yaad rakh liya.');loadMemory()}
+async function searchMemory(){const q=$('mem-q').value.trim();const r=await j('/api/memory/search?q='+encodeURIComponent(q));
+ const el=$('mem-list');el.innerHTML=(r.memory||[]).map(x=>`<div class="list-item">🧠 ${esc(x.text)} <button class="ghost" onclick="delMemory(${x.id})">Delete</button></div>`).join('')||'<p class="empty">Kuch nahi mila</p>'}
 async function delMemory(id){await fetch('/api/memory/'+id,{method:'DELETE'});toast('Memory delete ho gayi.');loadMemory()}
 async function loadJobs(){const el=$('jobs-list');if(!el)return;try{const r=await j('/api/jobs');
  el.innerHTML=(r.jobs||[]).slice(0,8).map(x=>`<div class="list-item">[${esc(x.status)}] ${esc(x.title)} <span style="color:var(--mut)">${esc(x.result||'')}</span>
@@ -919,8 +973,12 @@ async function loadSkills(){const el=$('skills-list');if(!el)return;try{const r=
  <button class="switch ${x.enabled?'on':''}" onclick="toggleSkill('${esc(x.id)}',${x.enabled?'false':'true'})" aria-label="${esc(x.id)}"></button></div>`).join('')}catch(e){el.innerHTML='<p class="empty">Skills load nahi hue</p>'}}
 async function toggleSkill(id,on){await post('/api/tools/enable',{tool:id,on});loadSkills()}
 function delTask(i){const a=localTasks();a.splice(i,1);saveTasks(a);renderTasks();openPanel('tasks')}
-function clearChat(){$('chatlog').innerHTML='';$('chatlog').classList.remove('show');document.body.classList.remove('chatting');try{localStorage.removeItem(CHAT_KEY)}catch(e){}closePanel();toast(T().wf.clearChat+' ✓')}
-function speakToggle(){speakOn=!speakOn;if(!speakOn&&window.speechSynthesis)speechSynthesis.cancel();
+async function clearChat(){chatHistory=[];try{await post('/api/conversation/clear')}catch(e){}$('chatlog').innerHTML='';$('chatlog').classList.remove('show');document.body.classList.remove('chatting');try{localStorage.removeItem(CHAT_KEY)}catch(e){}closePanel();toast(T().wf.clearChat+' ✓')}
+function toggleContinuous(){voiceCfg.continuous=!voiceCfg.continuous;saveVoiceCfg();toast('Continuous listening: '+(voiceCfg.continuous?'ON':'OFF'));if($('overlay').classList.contains('open'))openPanel('settings')}
+function setVoiceName(v){voiceCfg.voice_name=v;saveVoiceCfg()}
+function setVoiceRate(v){voiceCfg.rate=parseFloat(v);$('rate-val').textContent=v;saveVoiceCfg()}
+function setVoicePitch(v){voiceCfg.pitch=parseFloat(v);$('pitch-val').textContent=v;saveVoiceCfg()}
+function speakToggle(){speakOn=!speakOn;saveVoiceCfg();if(!speakOn&&window.speechSynthesis)speechSynthesis.cancel();
  toast(T().wf.speak+': '+(speakOn?'ON':'OFF'));
  if($('overlay').classList.contains('open'))openPanel('settings')}
 async function healthCheck(){const h=await j('/api/health');await refresh();
@@ -961,7 +1019,9 @@ const c=$('orb'),x=c.getContext('2d');let t=0;
 const stars=Array.from({length:150},()=>({x:Math.random()*900,y:Math.random()*700,r:Math.random()*1.4+.3,a:Math.random()}));
 const nodes=Array.from({length:90},(_,i)=>{const th=Math.acos(1-2*(i+.5)/90),ph=i*2.39996;
  return{th,ph}});
-(function draw(){t+=speaking?0.02:0.0075;x.clearRect(0,0,900,700);
+const _reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+(function draw(){if(document.hidden||_reduced){requestAnimationFrame(draw);if(_reduced&&t>0)return}
+ t+=speaking?0.02:0.0075;x.clearRect(0,0,900,700);
  const cx=450,cy=338,R=228+Math.sin(t*2.2)*5+(speaking?Math.sin(t*26)*4:0);
  stars.forEach(s=>{x.beginPath();x.arc(s.x,s.y,s.r,0,7);
   x.fillStyle=`rgba(165,220,255,${.16+s.a*.4*(0.7+0.3*Math.sin(t*3+s.x))})`;x.fill()});
@@ -1027,13 +1087,16 @@ function tickClock(){const d=new Date();
  $('dateline').textContent=d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}
 tickClock();setInterval(tickClock,10000);
 /* boot */
-restoreChat();
+restoreChat();loadVoiceCfg();(async()=>{try{const r=await j('/api/conversation?limit=50');
+ if(r.conversation&&r.conversation.length&&!$('chatlog').children.length){
+  r.conversation.forEach(x=>addMsg(x.content,x.role==='user'?'me':'senzo',false));
+  chatHistory=r.conversation.slice(-20).map(x=>({role:x.role,content:x.content}))}}catch(e){}})();
 (async()=>{try{const s=await j('/api/settings');lang=s.language||'en';applyLang();
   if(s.provider)setTimeout(()=>{$('provsel').value=s.provider},600);
   if(!s.setup_done)openWizard();
   const sp=await j('/api/screen/permission');screenOn=!!sp.screen_permission;
  }catch(e){applyLang()}})();
-setInterval(()=>refresh(),12000);
+setInterval(()=>{if(!document.hidden)refresh()},12000);
 </script><style>
 #forb{position:fixed;width:72px;height:72px;border-radius:50%;z-index:9999;cursor:grab;touch-action:none;
  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.85),rgba(125,211,252,.55) 28%,rgba(2,132,199,.75) 62%,rgba(8,47,73,.95));
@@ -1056,7 +1119,8 @@ setInterval(()=>refresh(),12000);
 #compact button{margin-top:9px;padding:9px 14px;border-radius:12px;border:0;background:#0891b2;color:#fff;cursor:pointer}
 #orbmenu{position:fixed;z-index:10000;background:#082f49;color:#e0f2fe;border:1px solid rgba(103,232,249,.4);border-radius:12px;padding:8px;display:none}
 #orbmenu button{display:block;width:100%;background:none;border:0;color:inherit;padding:8px;text-align:left;cursor:pointer}
-body.floating-mode>header,body.floating-mode>main,body.floating-mode>.rail{display:none!important}
+body.floating-mode>.shell,body.floating-mode>header{display:none!important}
+body:not(.floating-mode) #forb{display:none!important}
 </style>
 <div id="forb" title="SENZO — click: compact, double-click: full app, right-click: menu, drag: move" aria-label="SENZO floating orb">SENZO</div>
 <div id="compact"><b>SENZO</b><div id="compact-status" style="font-size:12px;opacity:.8;margin:6px 0">Command likho ya mic dabao</div>
@@ -1066,36 +1130,37 @@ body.floating-mode>header,body.floating-mode>main,body.floating-mode>.rail{displ
 <button onclick="hideOrb()">Orb chhupao</button><button onclick="document.getElementById('estop')?.click()">Emergency stop</button></div>
 <script>
 (function(){const orb=document.getElementById('forb'),comp=document.getElementById('compact'),menu=document.getElementById('orbmenu');
-let pos=JSON.parse(localStorage.getItem('senzo-orb-pos')||'null');
+let pos=null;try{pos=JSON.parse(localStorage.getItem('senzo-orb-pos')||'null')}catch(e){}
 function place(x,y){x=Math.max(8,Math.min(innerWidth-80,x));y=Math.max(8,Math.min(innerHeight-80,y));
- orb.style.left=x+'px';orb.style.top=y+'px';comp.style.left=Math.max(8,Math.min(innerWidth-350,x-120))+'px';comp.style.top=(y+84)+'px';return[x,y]}
+ orb.style.left=x+'px';orb.style.top=y+'px';comp.style.left=Math.max(8,Math.min(innerWidth-350,x-120))+'px';comp.style.top=Math.max(8,Math.min(innerHeight-210,y+84))+'px';return[x,y]}
 if(pos)place(pos[0],pos[1]);else place(innerWidth-100,innerHeight-120);
 if(localStorage.getItem('senzo-orb-hidden')==='1')orb.style.display='none';
 let drag=null,moved=false;
-orb.addEventListener('pointerdown',e=>{drag=[e.clientX-orb.offsetLeft,e.clientY-orb.offsetTop];moved=false;orb.setPointerCapture(e.pointerId)});
+orb.addEventListener('pointerdown',e=>{if(e.button===2)return;drag=[e.clientX-orb.offsetLeft,e.clientY-orb.offsetTop,e.clientX,e.clientY];moved=false;orb.setPointerCapture(e.pointerId)});
 orb.addEventListener('pointermove',e=>{if(!drag)return;const x=e.clientX-drag[0],y=e.clientY-drag[1];
- if(Math.abs(x-orb.offsetLeft)+Math.abs(y-orb.offsetTop)>4)moved=true;place(x,y)});
+ if(Math.abs(e.clientX-drag[2])+Math.abs(e.clientY-drag[3])>6)moved=true;place(x,y)});
 orb.addEventListener('pointerup',()=>{if(!drag)return;drag=null;
  /* snap to nearest corner/edge */
  let x=orb.offsetLeft,y=orb.offsetTop;
  x=x<innerWidth/2?16:innerWidth-88; y=y<90?16:y>innerHeight-170?innerHeight-88:y;
  const p=place(x,y);localStorage.setItem('senzo-orb-pos',JSON.stringify(p));
  if(!moved)toggleCompact()});
+orb.addEventListener('pointercancel',()=>{drag=null});
 orb.addEventListener('dblclick',()=>restoreFull());
-orb.addEventListener('contextmenu',e=>{e.preventDefault();menu.style.display='block';menu.style.left=e.clientX+'px';menu.style.top=e.clientY+'px'});
+orb.addEventListener('contextmenu',e=>{e.preventDefault();menu.style.display='block';menu.style.left=Math.min(e.clientX,innerWidth-190)+'px';menu.style.top=Math.min(e.clientY,innerHeight-190)+'px'});
 document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.style.display='none'});
 window.toggleCompact=()=>{comp.style.display=comp.style.display==='block'?'none':'block';
  if(comp.style.display==='block')document.getElementById('compact-msg').focus()};
 window.restoreFull=()=>{document.body.classList.remove('floating-mode');comp.style.display='none';window.scrollTo(0,0)};
 window.minimizeToOrb=()=>{document.body.classList.add('floating-mode');orb.style.display='flex';
  localStorage.removeItem('senzo-orb-hidden');comp.style.display='block'};
-window.hideOrb=()=>{orb.style.display='none';comp.style.display='none';localStorage.setItem('senzo-orb-hidden','1')};
-window.setOrbState=s=>{orb.className=s;orb.id='forb'};
+window.hideOrb=()=>{restoreFull();comp.style.display='none';toast('Orb chhupa diya, full app wapas aa gaya. Header ke Orb button se dobara minimize karo.')} ;
+window.setOrbState=s=>{orb.className=s;orb.id='forb';window._orbLocal=(s!=='idle')};
 window.compactSend=()=>{const v=document.getElementById('compact-msg').value.trim();if(!v)return;
  document.getElementById('compact-msg').value='';const m=document.getElementById('msg');if(m){m.value=v;setOrbState('thinking');send().finally(()=>setOrbState('idle'))}};
 document.getElementById('compact-msg').addEventListener('keydown',e=>{if(e.key==='Enter')compactSend()});
 /* background job state -> orb */
-setInterval(async()=>{try{const r=await(await fetch('/api/orb/state')).json();setOrbState(r.state)}catch(e){}},8000);
+setInterval(async()=>{if(document.hidden)return;try{const r=await(await fetch('/api/orb/state')).json();if(r.state==='executing'||r.state==='error')setOrbState(r.state);else if(!window._orbLocal)setOrbState('idle')}catch(e){}},8000);
 addEventListener('resize',()=>place(orb.offsetLeft,orb.offsetTop));
 })();
 </script>
@@ -1107,5 +1172,5 @@ let _seenJobs={};setInterval(async()=>{try{const r=await (await fetch('/api/jobs
    toast('Background job mukammal: '+x.title);
    if(window.Notification&&Notification.permission==='granted')new Notification('SENZO job mukammal',{body:x.title});}
   _seenJobs[x.id]=x.status})}catch(e){}},8000);
-if(window.Notification&&Notification.permission==='default')Notification.requestPermission();
+/* Notification permission user ke click par hi mangi jayegi, auto nahi. */
 </script>

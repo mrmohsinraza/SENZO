@@ -361,3 +361,158 @@ def gh_search(q: str):
 @app.post("/api/github/token")
 def gh_token(body: KeyIn):
     store.set_secret("github", body.key.strip()); return {"ok":True,"configured":bool(body.key.strip())}
+
+# --- JARVIS upgrade endpoints ---
+from fastapi.responses import StreamingResponse
+import json as _json
+
+@app.post("/api/agent/execute")
+def agent_execute(body: ChatIn):
+    """Ek hi darwaza: command ho to plan+permission+execute+verify,
+    warna memory-aware chat. Conversation hamesha persist hoti hai."""
+    msg = body.message.strip()
+    if not msg:
+        raise HTTPException(400, "Message khaali hai.")
+    if store.emergency_stopped():
+        raise HTTPException(423, "Emergency stop ON hai.")
+    store.add_conversation("user", msg)
+    plan = commands.parse_natural_command(msg)
+    if plan and not plan.get("needs_text"):
+        if plan.get("needs_control") and not control.permission():
+            reply = (plan["summary"] + "\nControl permission OFF hai. "
+                     "Workflows mein ON karo, phir yehi command dobara bolo.")
+            store.add_conversation("assistant", reply)
+            return {"kind": "needs_permission", "reply": reply,
+                    "plan": plan["summary"], "mock": False}
+        try:
+            r = tools.request_result(
+                "natural_workflow",
+                {"steps": plan["steps"], "summary": plan["summary"]})
+        except Exception as e:
+            raise HTTPException(400, str(e))
+        if r["status"] == "executed":
+            reply = "Ho gaya. " + plan["summary"] + "\n" + (r["result"] or "")
+        elif r["status"] == "failed":
+            reply = "Kaam nahi hua. " + plan["summary"] + "\nWajah: " + (r["result"] or "")
+        else:
+            reply = ("Plan tayyar hai: " + plan["summary"] +
+                     "\nEk dafa Yes/Approve karo, poora kaam bina dobara "
+                     "poochay chalega.")
+        store.add_conversation("assistant", reply)
+        return {"kind": "command", "reply": reply, "plan": plan["summary"],
+                "intent": plan.get("intent"), "mock": False, **r}
+    if plan and plan.get("needs_text"):
+        store.add_conversation("assistant", plan["summary"])
+        return {"kind": "needs_text", "reply": plan["summary"], "mock": False}
+    hist = [{"role": h["role"], "content": h["content"]}
+            for h in store.list_conversation(20)[:-1]]
+    result = providers.chat(msg, body.provider, body.model, hist)
+    store.add_conversation("assistant", result["reply"])
+    store.add_task("chat", msg, "done" if not result["mock"] else "mock",
+                   result["reply"])
+    return {"kind": "chat", **result}
+
+@app.get("/api/conversation")
+def conversation_list(limit: int = 50):
+    return {"conversation": store.list_conversation(min(limit, 200))}
+
+@app.post("/api/conversation/clear")
+def conversation_clear():
+    return {"ok": True, "cleared": store.clear_conversation()}
+
+@app.get("/api/memory/search")
+def memory_search(q: str = ""):
+    return {"memory": store.search_memory(q, 20)}
+
+class MemoryUpdateIn(BaseModel):
+    text: str
+
+@app.put("/api/memory/{mid}")
+def memory_update(mid: int, body: MemoryUpdateIn):
+    try:
+        ok = store.update_memory(mid, body.text)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not ok:
+        raise HTTPException(404, "Memory nahi mili")
+    store.audit("memory_updated", f"#{mid}")
+    return {"ok": True, "memory": store.list_memory()}
+
+class VoiceSettingsIn(BaseModel):
+    voice_name: str | None = None
+    rate: float | None = None
+    pitch: float | None = None
+    speak: bool | None = None
+    continuous: bool | None = None
+    wake: bool | None = None
+
+@app.get("/api/voice/settings")
+def voice_settings_get():
+    return {
+        "voice_name": store.get_setting("voice_name", ""),
+        "rate": float(store.get_setting("voice_rate", "0.95")),
+        "pitch": float(store.get_setting("voice_pitch", "0.8")),
+        "speak": store.get_setting("voice_speak", "1") == "1",
+        "continuous": store.get_setting("voice_continuous", "0") == "1",
+        "wake": store.get_setting("voice_wake", "0") == "1",
+        "preset": "deep cinematic (pitch 0.8, rate 0.95) — asal awaz browser/OS voices par hai",
+    }
+
+@app.post("/api/voice/settings")
+def voice_settings_set(body: VoiceSettingsIn):
+    if body.voice_name is not None:
+        store.set_setting("voice_name", body.voice_name[:120])
+    if body.rate is not None:
+        store.set_setting("voice_rate", str(max(0.5, min(2.0, body.rate))))
+    if body.pitch is not None:
+        store.set_setting("voice_pitch", str(max(0.0, min(2.0, body.pitch))))
+    if body.speak is not None:
+        store.set_setting("voice_speak", "1" if body.speak else "0")
+    if body.continuous is not None:
+        store.set_setting("voice_continuous", "1" if body.continuous else "0")
+    if body.wake is not None:
+        store.set_setting("voice_wake", "1" if body.wake else "0")
+    store.audit("voice_settings_updated", "")
+    return voice_settings_get()
+
+class ScopeIn(BaseModel):
+    scope: str
+
+@app.get("/api/permissions")
+def permissions_list():
+    return {"session_agreed": store.session_agreed(),
+            "scopes": store.permission_scopes(),
+            "note": "Scope grant = is session mein us tool ke liye dobara "
+                    "nahi poochay ga. Destructive phir bhi har dafa confirm."}
+
+@app.post("/api/permissions/grant")
+def permissions_grant(body: ScopeIn):
+    allowed = {"app_launch", "file_write", "file_read", "terminal",
+               "natural_workflow"}
+    if body.scope not in allowed and not body.scope.startswith("control_"):
+        raise HTTPException(400, f"Scope allowed nahi: {body.scope}")
+    return {"scopes": store.grant_scope(body.scope)}
+
+@app.post("/api/permissions/revoke")
+def permissions_revoke():
+    return {"scopes": store.revoke_scopes()}
+
+@app.post("/api/chat/stream")
+def chat_stream_ep(body: ChatIn):
+    if not body.message.strip():
+        raise HTTPException(400, "Message khaali hai.")
+    if store.emergency_stopped():
+        raise HTTPException(423, "Emergency stop ON hai.")
+    store.add_conversation("user", body.message.strip())
+    hist = [{"role": h["role"], "content": h["content"]}
+            for h in store.list_conversation(20)[:-1]]
+    def gen():
+        full = ""
+        for chunk in providers.chat_stream(body.message, body.provider,
+                                           body.model, hist):
+            if chunk.get("delta"):
+                full += chunk["delta"]
+            yield "data: " + _json.dumps(chunk) + "\n\n"
+        if full:
+            store.add_conversation("assistant", full)
+    return StreamingResponse(gen(), media_type="text/event-stream")

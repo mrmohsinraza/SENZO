@@ -73,6 +73,10 @@ def emergency_stopped():
 def set_emergency_stop(on):
     if on:
         set_session_agree(False)  # emergency stop session agree bhi khatam kar deta hai
+        try:
+            _permission_scopes.clear()
+        except NameError:
+            pass
     set_setting("emergency_stop", "1" if on else "0")
     audit("emergency_stop", "ON" if on else "OFF (resumed)")
 
@@ -136,3 +140,81 @@ def delete_memory(mid):
 def clear_memory():
     with _lock,_db() as c:
         cur=c.execute("DELETE FROM memory"); return cur.rowcount
+
+# --- JARVIS upgrade: persistent conversation + searchable memory ---
+def _ensure_v2():
+    with _lock, _db() as c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS conversation(id INTEGER PRIMARY KEY, ts REAL, role TEXT, content TEXT);
+        CREATE TABLE IF NOT EXISTS memory_meta(id INTEGER PRIMARY KEY, category TEXT DEFAULT 'general', pinned INTEGER DEFAULT 0);
+        """)
+_ensure_v2()
+
+def add_conversation(role, content):
+    content = str(content).strip()[:4000]
+    if not content or role not in ("user", "assistant"):
+        return None
+    with _lock, _db() as c:
+        cur = c.execute("INSERT INTO conversation(ts,role,content) VALUES(?,?,?)",
+                        (time.time(), role, content))
+        c.execute("DELETE FROM conversation WHERE id NOT IN "
+                  "(SELECT id FROM conversation ORDER BY id DESC LIMIT 500)")
+        return cur.lastrowid
+
+def list_conversation(limit=50):
+    with _db() as c:
+        rows = [dict(r) for r in c.execute(
+            "SELECT * FROM conversation ORDER BY id DESC LIMIT ?", (limit,))]
+    return list(reversed(rows))
+
+def clear_conversation():
+    with _lock, _db() as c:
+        return c.execute("DELETE FROM conversation").rowcount
+
+def _tokens(text):
+    import re as _re
+    stop = {"the","a","an","is","hai","mera","meri","mujhe","kya","kar","karo",
+            "and","or","to","of","in","mein","ye","woh","senzo","please"}
+    return {w for w in _re.findall(r"[\w\u0600-\u06FF\u0900-\u097F]+", str(text).lower())
+            if len(w) > 2 and w not in stop}
+
+def search_memory(query="", limit=20):
+    """Relevance ranking: token overlap + pinned + recency. Empty query = recent."""
+    rows = list_memory(200)
+    q = _tokens(query)
+    scored = []
+    for i, r in enumerate(rows):
+        overlap = len(q & _tokens(r["text"])) if q else 0
+        if q and overlap == 0:
+            continue
+        scored.append((overlap * 10 - i * 0.01, r))
+    scored.sort(key=lambda s: -s[0])
+    return [r for _, r in scored[:limit]]
+
+def relevant_memory(query, limit=5):
+    hits = search_memory(query, limit)
+    if hits:
+        return hits
+    return list_memory(3)
+
+def update_memory(mid, text):
+    text = str(text).strip()[:500]
+    if not text:
+        raise ValueError("Memory khaali hai")
+    with _lock, _db() as c:
+        cur = c.execute("UPDATE memory SET text=?, ts=? WHERE id=?",
+                        (text, time.time(), mid))
+        return cur.rowcount > 0
+
+# --- session permission scopes (remembered Yes, destructive still confirms) ---
+_permission_scopes = set()
+def grant_scope(scope):
+    _permission_scopes.add(scope); audit("permission_scope_granted", scope)
+    return sorted(_permission_scopes)
+def revoke_scopes():
+    _permission_scopes.clear(); audit("permission_scopes_revoked", "")
+    return []
+def has_scope(scope):
+    return scope in _permission_scopes
+def permission_scopes():
+    return sorted(_permission_scopes)

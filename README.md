@@ -6,7 +6,7 @@
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white">
   <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge">
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-33%2F33_passing-06b6d4?style=for-the-badge">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-40%2F40_passing-06b6d4?style=for-the-badge">
   <img alt="Status" src="https://img.shields.io/badge/Status-Public-0f172a?style=for-the-badge">
 </p>
 
@@ -210,10 +210,41 @@ SENZO/
 └── run.py
 ```
 
+## JARVIS Agent Upgrade (2026-12-30)
+
+- **Unified agent endpoint** `POST /api/agent/execute` — one entry point that
+  detects intent, builds a step plan, applies the permission system, executes,
+  and verifies. Commands understood in English, Urdu script, and Roman Urdu:
+  "Open Excel", "Open YouTube", "Create notes: ...",
+  "Open Excel and prepare my report", "remember that ...",
+  "Excel kholo phir usme Mohsin likho phir enter dabao".
+- **Verified execution** — notes and Excel report (CSV) files are created and
+  checked on disk (exists + size) before SENZO reports success. App launches
+  retry once on failure. SENZO never claims success without a tool result.
+- **Intelligent permissions** — one Yes approves the whole multi-step plan.
+  Session agree and per-tool permission scopes are remembered for the session;
+  destructive actions (window close, delete, overwrite) always confirm again.
+  Emergency stop clears every grant.
+- **Persistent memory** — conversation history and saved memory live in SQLite
+  and survive restarts and tabs. Memory is searchable with relevance ranking
+  (`GET /api/memory/search`), editable (`PUT /api/memory/{id}`), and only
+  relevant memories are injected into provider prompts.
+- **Voice settings** — pick any installed browser/OS voice, preview it, and
+  save speed and pitch (deep cinematic preset: pitch 0.8, rate 0.95).
+  Continuous listening, wake word with error backoff, barge-in (mic stops
+  speech), and spoken command replies. Settings persist server-side.
+- **Streaming chat** — `POST /api/chat/stream` streams real provider tokens
+  over SSE for OpenAI-compatible providers, with honest mock fallback.
+- **Floating orb fixed** — minimize truly hides the app, orb states
+  (idle/listening/thinking/speaking/executing/error) reflect real activity,
+  drag with corner snap, compact command box stays on screen.
+- **Unicode typing** — Urdu/Hindi text is typed on Windows through
+  SendInput KEYEVENTF_UNICODE instead of ASCII-only typewrite.
+
 ## Known Limitations
 
 - Real AI replies require a configured provider or a running local model. Without one, SENZO stays in Mock / Demo Mode.
-- Voice recognition uses the Web Speech API and works best in Chrome or Edge.
+- Voice recognition uses the Web Speech API: Chrome or Edge on localhost/HTTPS, tab or app open. It is not an OS-level always-on wake word yet, and audio is processed by the browser speech service. Urdu/Hinglish quality depends on voices installed on the machine.
 - Background wake-word detection needs a trained custom openWakeWord model.
 - GPU detection currently uses NVIDIA `nvidia-smi`.
 - The Tauri shell must be compiled on the target Windows machine.

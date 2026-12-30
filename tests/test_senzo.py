@@ -302,7 +302,7 @@ def test_left_rail_has_labels_and_voice_is_continuous():
     html = open("frontend/index.html", encoding="utf-8").read()
     assert "rail:['Home','Chat','Agents','Tools'" in html
     assert "<small>${esc(rl[i]||v)}</small>" in html
-    assert "r.continuous=true" in html and "2800" in html
+    assert "r.continuous=true" in html and "4000" in html
 
 def test_one_time_agree_session():
     """Ek dafa agree -> commands bina approval; destructive phir bhi confirm;
@@ -427,3 +427,86 @@ def test_chat_history_and_security_headers():
     r=client.post("/api/chat",json={"message":"aur batao","history":[{"role":"user","content":"hi"},{"role":"assistant","content":"hello"}]})
     assert r.status_code==200 and r.json()["mock"] is True
     assert r.headers.get("x-content-type-options")=="nosniff"
+
+# --- JARVIS upgrade acceptance tests ---
+import pytest as _pytest
+@_pytest.fixture()
+def client():
+    from fastapi.testclient import TestClient
+    from backend.app import app
+    return TestClient(app)
+
+def test_youtube_notes_report_remember_parse():
+    from backend.commands import parse_natural_command as P
+    assert P("SENZO, open YouTube")["steps"][0]["url"] == "https://www.youtube.com"
+    assert P("YouTube kholo")["intent"] == "open_site"
+    assert P("Create notes: kal meeting hai")["steps"][0]["action"] == "note_create"
+    r = P("Open Excel and prepare my report")
+    assert [s["action"] for s in r["steps"]] == ["report_create", "open_report"]
+    assert P("remember that my colour is cyan")["intent"] == "remember"
+    assert P("Excel kya hai?") is None
+
+def test_notes_and_report_verified_files(client):
+    client.post("/api/session/agree", json={"agree": True})
+    r = client.post("/api/agent/execute",
+                    json={"message": "Create notes: acceptance test note"})
+    assert r.json()["status"] == "executed"
+    assert "verified" in r.json()["result"]
+    r2 = client.post("/api/agent/execute",
+                     json={"message": "prepare my report"})
+    assert r2.json()["status"] == "executed"
+    assert "verified" in r2.json()["result"]
+    client.post("/api/session/agree", json={"agree": False})
+
+def test_memory_search_relevance_and_persistence(client):
+    client.post("/api/memory", json={"text": "Mohsin ka favourite colour cyan hai"})
+    client.post("/api/memory", json={"text": "UCP university Lahore mein hai"})
+    r = client.get("/api/memory/search", params={"q": "favourite colour"})
+    texts = [m["text"] for m in r.json()["memory"]]
+    assert texts and "cyan" in texts[0]
+    from backend import store
+    assert store.relevant_memory("colour kya hai")[0]["text"].find("cyan") >= 0
+
+def test_conversation_persists_and_clears(client):
+    client.post("/api/agent/execute", json={"message": "hello senzo test"})
+    conv = client.get("/api/conversation").json()["conversation"]
+    assert any("hello senzo test" in c["content"] for c in conv)
+    client.post("/api/conversation/clear")
+    assert client.get("/api/conversation").json()["conversation"] == []
+
+def test_remember_command_and_voice_settings(client):
+    client.post("/api/session/agree", json={"agree": True})
+    r = client.post("/api/agent/execute",
+                    json={"message": "remember that I study cyber security"})
+    assert r.json()["status"] == "executed"
+    client.post("/api/session/agree", json={"agree": False})
+    v = client.post("/api/voice/settings",
+                    json={"rate": 0.9, "pitch": 0.75, "continuous": True})
+    assert v.json()["rate"] == 0.9 and v.json()["pitch"] == 0.75
+    assert client.get("/api/voice/settings").json()["continuous"] is True
+
+def test_permission_scope_and_destructive_still_confirms(client):
+    import os as _os
+    _f = _os.path.join("workspace_files", "scope-test-new.txt")
+    if _os.path.exists(_f): _os.remove(_f)
+    client.post("/api/permissions/grant", json={"scope": "file_write"})
+    r = client.post("/api/tools/request",
+                    json={"tool": "file_write",
+                          "params": {"path": "scope-test-new.txt", "content": "x"}})
+    assert r.json()["status"] == "executed"  # scope yaad raha, dobara nahi poocha
+    client.post("/api/control/permission", json={"on": True})
+    r2 = client.post("/api/control/request",
+                     json={"action": "window_action",
+                           "params": {"window": "close",
+                                      "confirm_destructive": True}})
+    assert r2.json()["status"] == "pending"  # destructive phir bhi confirm
+    client.post("/api/permissions/revoke")
+    client.post("/api/control/permission", json={"on": False})
+
+def test_open_url_allowlist(client):
+    from backend import desktop
+    import pytest as _pt
+    with _pt.raises(PermissionError):
+        desktop.launch_url("https://evil.example.com/phish")
+    with _pt.raises(PermissionError):
+        desktop.launch_url("file:///etc/passwd")

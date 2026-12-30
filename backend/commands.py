@@ -133,11 +133,75 @@ def _clauses(message):
     return [p.strip(" ,") for p in parts if p.strip(" ,")]
 
 
+
+# --- JARVIS upgrade intents: YouTube/site, notes, Excel report, remember ---
+SITE_ALIASES = [
+    ("youtube", "https://www.youtube.com", r"youtube|you\s*tube|یوٹیوب"),
+    ("google", "https://www.google.com", r"google|گوگل"),
+    ("github", "https://github.com/mrmohsinraza", r"github|گٹ\s*ہب"),
+    ("linkedin", "https://www.linkedin.com/in/mr-mohsinraza/", r"linkedin|لنکڈ\s*ان"),
+]
+REMEMBER_RE = re.compile(
+    r"^(?:senzo[, ]*)?(?:remember(?:\s+that)?|yaad\s+rakho(?:\s+ke)?|"
+    r"note\s+kar\s*lo(?:\s+ke)?)\s*[:,-]?\s*(.+)$", re.I)
+NOTES_RE = re.compile(
+    r"\b(?:create|make|banao|bana\s*do|likho|write)\b[^.]*\bnotes?\b|"
+    r"\bnotes?\b[^.]*\b(?:create|make|banao|bana\s*do)\b", re.I)
+REPORT_RE = re.compile(
+    r"\b(?:prepare|make|create|banao|bana\s*do|tayyar)\b[^.]*\breport\b|"
+    r"\breport\b[^.]*\b(?:prepare|banao|tayyar)\b", re.I)
+
+def _special_intent(msg):
+    m = REMEMBER_RE.match(msg)
+    if m and len(m.group(1).strip()) > 2:
+        text = m.group(1).strip()
+        return {"app": None, "text": text, "intent": "remember",
+                "steps": [{"action": "remember", "text": text}],
+                "summary": "1) Yaad rakho: " + text, "needs_control": False}
+    low = msg.lower()
+    opened = bool(OPEN_RE.search(msg))
+    for name, url, alias in SITE_ALIASES:
+        # "chrome kholo youtube likho" = type karna hai, site kholna nahi
+        wm = WRITE_RE.search(msg)
+        sm = re.search(r"(?<!\w)(?:" + alias + r")(?![\w])", msg, re.I)
+        if wm and sm and sm.start() < wm.start():
+            continue
+        if opened and re.search(r"(?<!\w)(?:" + alias + r")(?![\w])", msg, re.I):
+            # explicit URL in message wins if allowlisted host
+            um = re.search(r"https?://[^\s]+", msg)
+            steps = [{"action": "open_url", "url": um.group(0) if um else url}]
+            return {"app": "browser", "text": None, "intent": "open_site",
+                    "steps": steps,
+                    "summary": f"1) Browser mein {name} kholo",
+                    "needs_control": False}
+    if NOTES_RE.search(msg):
+        q = re.search(r"[\"\u201c]([^\"\u201d]{1,500})[\"\u201d]", msg)
+        content = q.group(1).strip() if q else ""
+        if not content and ":" in msg:
+            content = msg.split(":", 1)[1].strip()
+        steps = [{"action": "note_create", "content": content}]
+        return {"app": None, "text": content or None, "intent": "notes",
+                "steps": steps, "summary": "1) Notes file banao aur save karo",
+                "needs_control": False}
+    if REPORT_RE.search(msg):
+        steps = [{"action": "report_create", "title": "SENZO Report"}]
+        labels = ["1) Excel report file (CSV) banao"]
+        if re.search(r"excel|eksel|ایکسل", low):
+            steps.append({"action": "open_report"})
+            labels.append("2) Report Excel mein kholo")
+        return {"app": "excel", "text": None, "intent": "report",
+                "steps": steps, "summary": "  ".join(labels),
+                "needs_control": False}
+    return None
+
 def parse_natural_command(message):
     """Poora plan ek saath. None = normal chat hai, command nahi."""
     msg = (message or "").strip()
     if not msg:
         return None
+    special = _special_intent(msg)
+    if special:
+        return special
     low = msg.lower()
     apps = _find_apps(msg)
     write = WRITE_RE.search(msg)

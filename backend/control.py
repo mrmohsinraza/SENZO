@@ -166,7 +166,17 @@ def execute(action, params):
                 pg.moveTo(p["x"], p["y"], duration=0.15)
             pg.scroll(int(p["amount"]))
         elif action == "type_text":
-            pg.typewrite(p["text"], interval=0.02)
+            if all(ord(ch) < 128 for ch in p["text"]):
+                pg.typewrite(p["text"], interval=0.02)
+            elif platform.system().lower().startswith("win"):
+                _type_unicode_windows(p["text"])  # Urdu/Hindi asal typing
+            else:
+                # Non-Windows unicode: clipboard paste best-effort
+                try:
+                    import pyperclip
+                    pyperclip.copy(p["text"]); pg.hotkey("ctrl", "v")
+                except Exception:
+                    pg.write(p["text"], interval=0.02)
         elif action == "key_press":
             pg.press(p["key"])
         elif action == "hotkey":
@@ -185,3 +195,21 @@ def execute(action, params):
         raise
     store.audit("control_executed", f"{action} {desc}")
     return f"[REAL] {desc} — ho gaya."
+
+
+def _type_unicode_windows(text):
+    """Windows SendInput KEYEVENTF_UNICODE — Urdu/Hindi characters asal type."""
+    import ctypes
+    user32 = ctypes.windll.user32
+    KEYEVENTF_UNICODE, KEYEVENTF_KEYUP = 0x0004, 0x0002
+    class KEYBDINPUT(ctypes.Structure):
+        _fields_ = [("wVk", ctypes.c_ushort), ("wScan", ctypes.c_ushort),
+                    ("dwFlags", ctypes.c_ulong), ("time", ctypes.c_ulong),
+                    ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong))]
+    class INPUT(ctypes.Structure):
+        _fields_ = [("type", ctypes.c_ulong), ("ki", KEYBDINPUT),
+                    ("padding", ctypes.c_ubyte * 8)]
+    for ch in text:
+        for flags in (KEYEVENTF_UNICODE, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP):
+            inp = INPUT(type=1, ki=KEYBDINPUT(0, ord(ch), flags, 0, None))
+            user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(INPUT))

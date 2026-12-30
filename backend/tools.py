@@ -39,6 +39,25 @@ def _validate_workflow(params):
                     or not (0 <= secs <= 10):
                 raise ValueError("Wait 0-10 seconds ke andar ho.")
             clean.append({"action": action, "seconds": float(secs)})
+        elif action == "open_url":
+            from urllib.parse import urlparse
+            u = str(step.get("url", ""))
+            if urlparse(u).hostname not in desktop.ALLOWED_URL_HOSTS:
+                raise ValueError(f"Site allowlist mein nahi: {u}")
+            clean.append({"action": action, "url": u})
+        elif action == "note_create":
+            clean.append({"action": action,
+                          "content": str(step.get("content", ""))[:2000]})
+        elif action == "report_create":
+            clean.append({"action": action,
+                          "title": str(step.get("title", "SENZO Report"))[:120]})
+        elif action in ("open_report",):
+            clean.append({"action": action})
+        elif action == "remember":
+            t = str(step.get("text", "")).strip()
+            if not t:
+                raise ValueError("Yaad rakhne wala text khaali hai.")
+            clean.append({"action": action, "text": t[:500]})
         elif action in ("type_text", "key_press", "hotkey", "mouse_scroll",
                         "window_action", "app_switch", "mouse_click"):
             p = control.validate(action, {k: v for k, v in step.items()
@@ -97,7 +116,9 @@ def request_tool(tool, params):
     elif tool not in ("app_launch",):
         raise ValueError(f"Unknown tool: {tool}")
     aid = store.create_approval(tool, params)
-    if store.session_agreed() and not is_destructive_tool(tool, params):
+    scope_ok = store.has_scope(tool) or (
+        tool == "natural_workflow" and store.has_scope("natural_workflow"))
+    if (store.session_agreed() or scope_ok) and not is_destructive_tool(tool, params):
         # One-time agree session: approval ka wait nahi, foran execute.
         # Record phir bhi banta hai taake audit/history saaf rahe.
         store.audit("session_auto_execute", f"#{aid} {tool}")
@@ -149,18 +170,67 @@ def execute(tool, params):
         import time
         from . import control, desktop
         plan = _validate_workflow(params)
-        if any(s["action"] != "app_launch" and s["action"] != "wait"
+        if any(s["action"] in ("type_text", "key_press", "hotkey",
+                               "mouse_scroll", "window_action",
+                               "app_switch", "mouse_click")
                for s in plan["steps"]) and not control.permission():
             raise PermissionError(
                 "Control permission OFF hai, is liye ye kaam nahi ho sakta. "
                 "Pehle Workflows mein Control permission ON karo, phir dobara bolo.")
         results = []
+        last_report = None
         for step in plan["steps"]:
             if store.emergency_stopped():
                 raise PermissionError("Emergency stop ON hai — workflow ruk gaya. "
                                       "Ho chuka: " + "; ".join(results))
             if step["action"] == "app_launch":
-                results.append(desktop.launch_app(step["app"]))
+                try:
+                    results.append(desktop.launch_app(step["app"]))
+                except Exception:
+                    import time as _t; _t.sleep(0.5)  # ek retry, error recovery
+                    results.append(desktop.launch_app(step["app"]) + " (retry par)")
+            elif step["action"] == "open_url":
+                results.append(desktop.launch_url(step["url"]))
+            elif step["action"] == "remember":
+                mid = store.add_memory(step["text"])
+                results.append(f"Yaad rakh liya (memory #{mid}): {step['text']}")
+            elif step["action"] == "note_create":
+                import datetime as _dt
+                stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+                rel = f"notes/note-{stamp}.txt"
+                full = _safe_path(rel)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                body = step.get("content") or "SENZO notes"
+                with open(full, "w", encoding="utf-8") as f:
+                    f.write(body + "\n")
+                ok = os.path.exists(full) and os.path.getsize(full) > 0
+                if not ok:
+                    raise RuntimeError("Notes file verify nahi hui.")
+                results.append(f"Notes save ho gaye: workspace_files/{rel} "
+                               f"({os.path.getsize(full)} bytes, verified)")
+            elif step["action"] == "report_create":
+                import csv as _csv, datetime as _dt, io as _io
+                stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+                rel = f"reports/report-{stamp}.csv"
+                full = _safe_path(rel)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                buf = _io.StringIO(); w = _csv.writer(buf)
+                w.writerow([step.get("title", "SENZO Report")])
+                w.writerow(["Date", _dt.datetime.now().strftime("%Y-%m-%d %H:%M")])
+                w.writerow(["Item", "Detail", "Status"])
+                for t in store.list_tasks(10):
+                    w.writerow([t["title"], t["kind"], t["status"]])
+                with open(full, "w", encoding="utf-8", newline="") as f:
+                    f.write(buf.getvalue())
+                if not (os.path.exists(full) and os.path.getsize(full) > 20):
+                    raise RuntimeError("Report file verify nahi hui.")
+                last_report = full
+                results.append(f"Report tayyar aur verified: workspace_files/{rel} "
+                               f"({os.path.getsize(full)} bytes)")
+            elif step["action"] == "open_report":
+                if not last_report:
+                    raise RuntimeError("Pehle report banao, phir kholo.")
+                results.append(desktop.launch_file(last_report))
             elif step["action"] == "wait":
                 time.sleep(step["seconds"])
                 results.append(f"{step['seconds']}s wait kiya taake app khul jaye.")

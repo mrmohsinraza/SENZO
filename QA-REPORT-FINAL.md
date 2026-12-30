@@ -1,27 +1,33 @@
-# SENZO QA Report — End-to-End Audit (2026-12-28)
+# SENZO QA Report — JARVIS Agent Upgrade (2026-12-30)
 
-Runtime tested on Linux VM, Python 3.12, real server + headless Chromium (1366x768, console errors 0). Tests: **33/33 pass**.
+Honest results. PASS = verified by automated test or live API check in this
+environment (Linux, no display, no Windows). PARTIAL/BLOCKED items need
+Mohsin's Windows laptop.
 
-| Area | Result | Evidence |
-|---|---|---|
-| Providers (8) labels/fallback/validate/model switching | PASS | tests + `/api/providers/model`; no-key = labelled MOCK |
-| Real AI reply | PARTIAL | needs user's own key in app; Gemini verified earlier with user key, key never stored in repo |
-| Memory CRUD + chat context injection | PASS | `/api/memory` add/list/delete/clear, UI panel, tests |
-| Conversation continuity (history) | PASS | history passed to provider, test |
-| GitHub read integration | PASS | live `/api/github/repo?repo=mrmohsinraza/SENZO` returned public repo data; token optional, never returned |
-| GitHub write | PARTIAL | intentionally not exposed; approval-gated only |
-| Files/terminal sandbox, traversal, shell block | PASS | tests |
-| Natural commands Hinglish/Urdu/misspelling | PASS | tests |
-| One-time agree, destructive confirm, emergency stop | PASS | tests |
-| Voice wake SENZO/سینزو, push-to-talk, TTS, interruption | PASS (browser) | Chrome/Edge Web Speech; mic cancels speech |
-| True local wake-word model | BLOCKED | custom openWakeWord "senzo" training needed |
-| Floating orb states/drag/snap/compact/right-click | PASS (in-browser) | screenshots/video |
-| Always-on-top over Windows apps + tray | PARTIAL/BLOCKED | Tauri scaffold present; Windows build needs Rust on laptop |
-| Background jobs persist/cancel/recover/notify | PASS | SQLite jobs, report file, QA verify, browser notification poll |
-| 4-agent loop plan/execute/QA verify | PASS (monitor+loop) | separate-model debate PARTIAL |
-| Computer control | PARTIAL | DRY-RUN here (no display/pyautogui); real on Windows after requirements-control |
-| Security headers, secret masking, audit log | PASS | nosniff/DENY/no-referrer/no-store, tests |
-| Performance | PASS | idle RSS ~51 MB measured `/api/perf` |
-| UI fit 7 screen sizes | PASS | previous fit screenshots, no overflow |
+| # | Acceptance test | Result | Evidence |
+|---|---|---|---|
+| 1 | Voice command -> application opens | PARTIAL | Command parse + launch path tested; real voice + real Excel need Windows/Chrome mic test |
+| 2 | Excel opens -> data entered -> verified | PARTIAL | Report CSV created + verified on disk (test); typing into real Excel is DRY-RUN here, needs pyautogui on Windows |
+| 3 | Voice command -> YouTube opens | PARTIAL | Parse + allowlist tested; browser spawn not run headless here |
+| 4 | Notes created and saved | PASS | test_notes_and_report_verified_files, file verified on disk |
+| 5 | One approval -> whole multi-step task | PASS | session agree + permission scope tests; destructive still confirms |
+| 6 | Memory survives restart, all tabs | PASS | SQLite conversation + memory search relevance tests |
+| 7 | Wake word + interruption | PARTIAL | Browser wake with backoff, barge-in implemented; real mic test BLOCKED here |
+| 8 | Minimized background tasks continue | PARTIAL | Jobs persist/recover in SQLite; tray/always-on-top needs Tauri Windows build |
+| 9 | Every UI control works, real status | PARTIAL | Provider duplicate-ID bug fixed, orb minimize fixed, JS syntax checked; full click-through needs browser on laptop |
+| 10 | No critical bugs / fake execution | PASS | 40/40 automated tests; mock and dry-run always labelled |
 
-No known critical bug open. No API key in code/zip/repo (secret scan clean).
+## Automated tests
+40 passed (pytest). Includes new JARVIS tests: YouTube/notes/report/remember
+parsing, verified notes+report files, memory relevance, conversation
+persistence, voice settings persistence, permission scopes with destructive
+confirm, URL allowlist rejection.
+
+## Blockers (exact)
+- Real mouse/keyboard: `pip install -r requirements-control.txt` on Windows.
+- Real AI: paste a new Gemini/Groq key inside SENZO only.
+- Desktop app/tray/always-on-top orb: double-click `2-BUILD-SENZO-APP.bat`
+  on Windows (Rust + Tauri build).
+- True background wake word: train a custom openWakeWord "senzo" model.
+- Premium voice quality: depends on voices installed on the Windows machine;
+  pick and preview in Settings.

@@ -62,14 +62,15 @@ def call_provider(name, message, model=None, history=None):
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     data = _post(env_base(name) + "/chat/completions",
                  {"model": model, "messages": [
-                     {"role": "system", "content": "You are SENZO, a helpful personal AI assistant. Reply in the user's language, simple and clear."+_memory_ctx()}]
+                     {"role": "system", "content": "You are SENZO, Mohsin's fast personal desktop agent. Reply in the user's language (English, Urdu or Roman Urdu), short, clear and direct. Never claim an action succeeded unless a tool result says so."+_memory_ctx(message)}]
                      +(history or [])+[{"role": "user", "content": message}]}, headers)
     return data["choices"][0]["message"]["content"]
 
-def _memory_ctx():
+def _memory_ctx(message=""):
     try:
-        m=store.list_memory(10)
-        return (" User ki saved memory: "+"; ".join(x["text"] for x in m)) if m else ""
+        m=store.relevant_memory(message,5)
+        return (" Relevant saved memory about the user: "
+                +"; ".join(x["text"] for x in m)) if m else ""
     except Exception: return ""
 def chat(message, preferred=None, model=None, history=None):
     """Try fallback chain; if nothing configured/reachable, clearly-labelled mock echo."""
@@ -138,3 +139,54 @@ def validate_provider(name, timeout=8):
                 "detail": f"Endpoint tak nahi pahuncha: {e or type(e).__name__}. "
                           + ("Local app (Ollama/LM Studio) chal raha hai?" if not p["needs_key"] else "Internet check karo."),
                 "base_url": base}
+
+def chat_stream(message, preferred=None, model=None, history=None):
+    """Real SSE streaming for OpenAI-compatible providers.
+    Yields dicts {delta} then {done, provider, mock}. Falls back honestly."""
+    for name in fallback_chain(preferred):
+        p, key = PROVIDERS[name], store.get_secret(name)
+        if p["needs_key"] and not key:
+            continue
+        if p.get("native") == "anthropic":
+            continue  # native streaming alag hai; non-stream fallback neeche
+        payload = {"model": model or env_model(name), "stream": True,
+                   "messages": [{"role": "system", "content":
+                       "You are SENZO, Mohsin's fast personal desktop agent. "
+                       "Reply in the user's language, short and clear."
+                       + _memory_ctx(message)}]
+                   + (history or []) + [{"role": "user", "content": message}]}
+        headers = {"Content-Type": "application/json",
+                   **({"Authorization": f"Bearer {key}"} if key else {})}
+        req = urllib.request.Request(env_base(name) + "/chat/completions",
+                                     data=json.dumps(payload).encode(),
+                                     headers=headers)
+        try:
+            got = False
+            with urllib.request.urlopen(req, timeout=60) as r:
+                for raw in r:
+                    line = raw.decode(errors="replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        delta = json.loads(data)["choices"][0]["delta"].get("content", "")
+                    except Exception:
+                        continue
+                    if delta:
+                        got = True
+                        yield {"delta": delta}
+            if got:
+                store.audit("chat_stream", f"provider={name}")
+                yield {"done": True, "provider": name, "label": p["label"],
+                       "model": model or env_model(name), "mock": False}
+                return
+        except Exception as e:
+            store.audit("provider_failed", f"{name} stream: {type(e).__name__}")
+            continue
+    result = chat(message, preferred, model, history)
+    yield {"delta": result["reply"]}
+    yield {"done": True, "provider": result["provider"],
+           "label": result["label"], "model": result["model"],
+           "mock": result["mock"]}

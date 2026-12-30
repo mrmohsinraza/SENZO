@@ -97,3 +97,49 @@ def voice_status():
             "wake_word": wake,
             "backend_hooks": ["/api/voice/transcript", "/api/voice/speak"],
             "note": "Background wake word ke liye desktop/background_service.py + openWakeWord (optional) chahiye."}
+
+# --- JARVIS upgrade: open URL / file with default app, verified spawn ---
+ALLOWED_URL_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com",
+                     "google.com", "www.google.com", "github.com",
+                     "www.github.com", "linkedin.com", "www.linkedin.com"}
+
+def launch_url(url):
+    from urllib.parse import urlparse
+    p = urlparse(str(url).strip())
+    if p.scheme not in ("http", "https") or not p.netloc:
+        raise PermissionError("Sirf http/https URL khul sakta hai.")
+    if p.hostname not in ALLOWED_URL_HOSTS:
+        raise PermissionError(
+            f"Ye site allowlist mein nahi: {p.hostname}. "
+            f"Allowed: {sorted(ALLOWED_URL_HOSTS)}")
+    key = _os_key()
+    if key == "win":
+        cmd = ["cmd", "/c", "start", "", url]
+    elif key == "darwin":
+        cmd = ["open", url]
+    else:
+        if not shutil.which("xdg-open"):
+            raise RuntimeError("xdg-open nahi mila, browser nahi khul sakta.")
+        cmd = ["xdg-open", url]
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            start_new_session=(key != "win"))
+    store.audit("url_launched", url)
+    return f"Browser mein khol diya: {url} (process {proc.pid} start ho gaya; " \
+           "page load hona browser/internet par hai)."
+
+def launch_file(path):
+    if not os.path.exists(path):
+        raise RuntimeError(f"File nahi mili: {path}")
+    key = _os_key()
+    if key == "win":
+        os.startfile(path)  # noqa: S606 - user-approved local file
+        store.audit("file_launched", path)
+        return f"File default app mein khol di: {os.path.basename(path)}"
+    cmd = ["open", path] if key == "darwin" else ["xdg-open", path]
+    if key == "linux" and not shutil.which("xdg-open"):
+        raise RuntimeError("xdg-open nahi mila.")
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    store.audit("file_launched", path)
+    return f"File default app mein khol di: {os.path.basename(path)}"
