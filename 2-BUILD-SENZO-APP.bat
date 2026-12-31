@@ -55,11 +55,13 @@ if errorlevel 1 (
 echo [6/7] SENZO icon ban raha hai...
 where py >nul 2>nul
 if %errorlevel%==0 (set "PY=py -3") else (set "PY=python")
-%PY% -m pip install Pillow >nul 2>nul
-%PY% -c "from PIL import Image,ImageDraw; im=Image.new('RGBA',(1024,1024),(4,18,36,255)); d=ImageDraw.Draw(im); d.ellipse((112,112,912,912),fill=(0,190,255,255)); d.ellipse((312,312,712,712),fill=(190,245,255,255)); im.save(r'%~dp0desktop\senzo-icon.png')"
-cd /d "%~dp0desktop"
-cargo tauri icon senzo-icon.png
+%PY% "%~dp0scripts\make_icons.py"
 if errorlevel 1 goto :fail
+if not exist "%~dp0desktop\src-tauri\icons\icon.ico" (
+  echo [ERROR] icon.ico nahi bana, build ruk gaya.
+  goto :fail
+)
+cd /d "%~dp0desktop"
 
 echo [7/7] SENZO app build ho rahi hai...
 cargo tauri build
