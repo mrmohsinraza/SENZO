@@ -86,14 +86,29 @@ def set_key(body: KeyIn):
 def _preferred_provider(provider):
     return provider or store.get_setting("provider", "") or None
 
+def _chat_history(body, exclude_current=False):
+    """Teeno chat endpoints ka ek hi history source: server-side conversation.
+    body.history sirf tab fallback hai jab server par kuch saved na ho."""
+    rows = store.list_conversation(20)
+    if exclude_current and rows:
+        rows = rows[:-1]  # current user message pehle hi save ho chuka hai
+    hist = [{"role": h["role"], "content": h["content"]} for h in rows
+            if h.get("role") in ("user", "assistant") and h.get("content")]
+    if not hist and getattr(body, "history", None):
+        hist = [{"role": h.get("role"),
+                 "content": str(h.get("content", ""))[:2000]}
+                for h in body.history[-10:]
+                if isinstance(h, dict) and h.get("role") in ("user", "assistant")
+                and h.get("content")]
+    return hist
+
 @app.post("/api/chat")
 def chat(body: ChatIn):
     if not body.message.strip():
         raise HTTPException(400, "Message khaali hai.")
     if store.emergency_stopped():
         raise HTTPException(423, "Emergency stop ON hai.")
-    hist=[{"role":h.get("role"),"content":str(h.get("content",""))[:2000]} for h in body.history[-10:]
-          if isinstance(h,dict) and h.get("role") in ("user","assistant") and h.get("content")]
+    hist = _chat_history(body)
     result = providers.chat(body.message, _preferred_provider(body.provider), body.model, hist)
     store.add_conversation("user", body.message)
     store.add_conversation("assistant", result["reply"])
@@ -425,8 +440,7 @@ def agent_execute(body: ChatIn):
     if plan and plan.get("needs_text"):
         store.add_conversation("assistant", plan["summary"])
         return {"kind": "needs_text", "reply": plan["summary"], "mock": False}
-    hist = [{"role": h["role"], "content": h["content"]}
-            for h in store.list_conversation(20)[:-1]]
+    hist = _chat_history(body, exclude_current=True)
     result = providers.chat(msg, _preferred_provider(body.provider), body.model, hist)
     store.add_conversation("assistant", result["reply"])
     store.add_task("chat", msg, "done" if not result["mock"] else "mock",
@@ -525,15 +539,28 @@ def chat_stream_ep(body: ChatIn):
     if store.emergency_stopped():
         raise HTTPException(423, "Emergency stop ON hai.")
     store.add_conversation("user", body.message.strip())
-    hist = [{"role": h["role"], "content": h["content"]}
-            for h in store.list_conversation(20)[:-1]]
+    hist = _chat_history(body, exclude_current=True)
     def gen():
         full = ""
-        for chunk in providers.chat_stream(body.message, _preferred_provider(body.provider),
-                                           body.model, hist):
-            if chunk.get("delta"):
-                full += chunk["delta"]
-            yield "data: " + _json.dumps(chunk) + "\n\n"
+        try:
+            for chunk in providers.chat_stream(body.message, _preferred_provider(body.provider),
+                                               body.model, hist):
+                if chunk.get("error"):
+                    raise RuntimeError(str(chunk["error"]))
+                if chunk.get("delta"):
+                    full += chunk["delta"]
+                yield "data: " + _json.dumps(chunk) + "\n\n"
+        except Exception as e:
+            # Stream beech mein fail: truncated jawab chup chaap save nahi hoga,
+            # error mark + audit hoga taake history jhooti complete na lage.
+            store.audit("chat_stream_failed", f"{type(e).__name__}: {e}")
+            if full:
+                store.add_conversation(
+                    "assistant",
+                    full + f"\n[Stream interrupted: {type(e).__name__}]")
+            yield "data: " + _json.dumps(
+                {"error": f"Stream fail ho gaya: {e}", "done": True}) + "\n\n"
+            return
         if full:
             store.add_conversation("assistant", full)
     return StreamingResponse(gen(), media_type="text/event-stream")

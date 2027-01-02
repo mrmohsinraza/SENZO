@@ -422,7 +422,15 @@ def test_model_switching():
 def test_github_validation_and_status():
     client=_client()
     assert client.get("/api/github/repo",params={"repo":"bad repo!"}).status_code==400
-    st=client.get("/api/github/status").json(); assert "configured" in st and "token" not in str(st).lower().split("note")[0]
+    store.set_secret("github", "audit-secret-value")
+    try:
+        st=client.get("/api/github/status").json()
+    finally:
+        store.set_secret("github", "")
+    assert set(st) == {"configured", "note"}
+    assert st["configured"] is True and isinstance(st["note"], str)
+    assert not any(k in st for k in ("token", "secret", "key"))
+    assert all("audit-secret-value" not in str(v) for v in st.values())
 
 def test_chat_history_and_security_headers():
     client=_client()
@@ -521,7 +529,9 @@ def test_p0_destructive_hotkey_order_and_url_injection():
     assert control.is_destructive("hotkey", {"keys": ["ctrl", "shift", "w"]})
     import pytest as _pt
     with _pt.raises(PermissionError):
-        desktop.launch_url("https://www.youtube.com/watch?v=x&calc.exe")
+        desktop.launch_url("https://www.youtube.com/watch?v=x;calc.exe")
+    with _pt.raises(PermissionError):
+        desktop.launch_url("https://www.youtube.com/watch?v=x&&calc.exe")
     from backend.commands import parse_natural_command as P
     plan = P("excel band kar do")
     assert not any(s["action"] == "app_launch" for s in plan["steps"])
@@ -603,3 +613,106 @@ def test_audit_frontend_honest_tasks_and_hindi_wake():
     assert "SENZO Design 1 UI check karo" not in html
     assert "recog.lang=VOICE[lang]||'en-US'" in html
     assert "console.error('Command parse fail:'" in html
+
+# --- Second audit fixes ---
+def test_audit2_launch_url_ampersand_query_allowed(monkeypatch):
+    from backend import desktop
+    opened = {}
+    class FakeProc:
+        pid = 4242
+    monkeypatch.setattr(desktop, "_os_key", lambda: "linux")
+    monkeypatch.setattr(desktop.shutil, "which", lambda _: "/usr/bin/xdg-open")
+    monkeypatch.setattr(desktop.subprocess, "Popen",
+                        lambda cmd, **kw: opened.update(cmd=cmd) or FakeProc())
+    url = "https://www.youtube.com/watch?v=abc&t=10s"
+    assert "khol diya" in desktop.launch_url(url)
+    assert opened["cmd"] == ["xdg-open", url]  # argv, no shell: & safe hai
+    import pytest as _pt
+    for bad in ("https://www.youtube.com/watch?v=x;rm",
+                "https://www.youtube.com/watch?v=x&&rm",
+                "https://www.youtube.com/watch?v=$(rm)",
+                "https://www.youtube.com/watch?v=x|rm",
+                "javascript:alert(1)"):
+        with _pt.raises(PermissionError):
+            desktop.launch_url(bad)
+
+def test_audit2_launch_file_sandbox():
+    from backend import desktop
+    import pytest as _pt
+    for outside in ("/etc/passwd", os.path.expanduser("~/.bashrc"),
+                    os.path.join(desktop.BASE, "backend", "app.py"),
+                    os.path.join(desktop.BASE, "workspace_files", "..",
+                                 "backend", "app.py")):
+        with _pt.raises(PermissionError):
+            desktop.launch_file(outside)
+
+def test_audit2_cpu_cores_never_none(monkeypatch):
+    monkeypatch.setattr(hardware.os, "cpu_count", lambda: None)
+    cores = hardware.detect()["cpu_cores"]
+    assert isinstance(cores, int) and cores >= 1
+
+def test_audit2_window_action_os_aware(monkeypatch):
+    from backend import control
+    calls = []
+    class FakePG:
+        def hotkey(self, *keys): calls.append(("hotkey", keys))
+        def press(self, key): calls.append(("press", key))
+    monkeypatch.setattr(control.platform, "system", lambda: "Darwin")
+    control._window_action(FakePG(), "minimize")
+    control._window_action(FakePG(), "close")
+    assert calls == [("hotkey", ("command", "m")),
+                     ("hotkey", ("command", "w"))]
+    calls.clear()
+    monkeypatch.setattr(control.platform, "system", lambda: "Windows")
+    control._window_action(FakePG(), "minimize")
+    assert calls == [("hotkey", ("alt", "space")), ("press", "n")]
+    monkeypatch.setattr(control.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(control.shutil, "which", lambda _: None)
+    import pytest as _pt
+    with _pt.raises(RuntimeError, match="wmctrl"):
+        control._window_action(FakePG(), "minimize")
+
+def test_audit2_consistent_history_source(client, monkeypatch):
+    from backend import app as app_module
+    store.clear_conversation()
+    store.add_conversation("user", "server-history-marker")
+    store.add_conversation("assistant", "server-reply-marker")
+    seen = []
+    def fake_chat(message, preferred=None, model=None, history=None):
+        seen.append([h["content"] for h in (history or [])])
+        return {"reply": "ok", "provider": "mock", "label": "Test",
+                "model": "test", "mock": False, "errors": []}
+    def fake_stream(message, preferred=None, model=None, history=None):
+        seen.append([h["content"] for h in (history or [])])
+        yield {"delta": "ok"}
+        yield {"done": True, "provider": "mock", "mock": False}
+    monkeypatch.setattr(app_module.providers, "chat", fake_chat)
+    monkeypatch.setattr(app_module.providers, "chat_stream", fake_stream)
+    fake_hist = [{"role": "user", "content": "client-fake-marker"}]
+    assert client.post("/api/chat", json={"message": "one",
+                       "history": fake_hist}).status_code == 200
+    assert client.post("/api/agent/execute", json={"message": "two",
+                       "history": fake_hist}).status_code == 200
+    assert client.post("/api/chat/stream", json={"message": "three",
+                       "history": fake_hist}).status_code == 200
+    assert len(seen) == 3
+    for hist in seen:
+        assert "server-history-marker" in hist
+        assert "client-fake-marker" not in hist
+    store.clear_conversation()
+
+def test_audit2_stream_failure_marks_error(client, monkeypatch):
+    from backend import app as app_module
+    store.clear_conversation()
+    def failing_stream(message, preferred=None, model=None, history=None):
+        yield {"delta": "partial jawab"}
+        raise RuntimeError("provider gir gaya")
+    monkeypatch.setattr(app_module.providers, "chat_stream", failing_stream)
+    r = client.post("/api/chat/stream", json={"message": "stream test"})
+    assert r.status_code == 200 and "Stream fail" in r.text
+    conv = store.list_conversation(10)
+    assert any("[Stream interrupted: RuntimeError]" in c["content"]
+               for c in conv)
+    assert any(a["event"] == "chat_stream_failed"
+               for a in store.list_audit())
+    store.clear_conversation()

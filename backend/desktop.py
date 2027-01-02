@@ -112,7 +112,11 @@ def launch_url(url):
     p = urlparse(str(url).strip())
     if p.scheme not in ("http", "https") or not p.netloc:
         raise PermissionError("Sirf http/https URL khul sakta hai.")
-    if any(ch in str(url) for ch in '&|<>^%"\' \t\n'):
+    # Single '&' query string mein legitimate hai (maslan ?v=x&t=10) aur URL
+    # shell ke baghair pass hota hai (os.startfile / argv list), is liye safe.
+    # Sirf shell metacharacters block hain.
+    if any(tok in str(url) for tok in (";", "&&", "||", "|", ">", "<",
+                                        "`", "$(", "\n", "\r")):
         raise PermissionError("URL mein unsafe characters hain.")
     if p.hostname not in ALLOWED_URL_HOSTS:
         raise PermissionError(
@@ -136,8 +140,24 @@ def launch_url(url):
     return f"Browser mein khol diya: {url} (process {proc.pid} start ho gaya; " \
            "page load hona browser/internet par hai)."
 
+def _allowed_file_roots():
+    roots = [os.environ.get("SENZO_ALLOWED_ROOT",
+                            os.path.join(BASE, "workspace_files")),
+             os.path.join(BASE, "data")]
+    return [os.path.realpath(r) for r in roots]
+
+def _safe_file_path(path):
+    full = os.path.realpath(str(path))
+    if not any(full == root or full.startswith(root + os.sep)
+               for root in _allowed_file_roots()):
+        raise PermissionError(
+            "File allowed folders (workspace_files/data) se bahir hai, "
+            f"nahi khulegi: {path}")
+    return full
+
 def launch_file(path):
-    if not os.path.exists(path):
+    path = _safe_file_path(path)
+    if not os.path.isfile(path):
         raise RuntimeError(f"File nahi mili: {path}")
     key = _os_key()
     if key == "win":

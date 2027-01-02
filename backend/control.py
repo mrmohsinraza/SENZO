@@ -12,7 +12,7 @@ Safety model (defence in depth):
 Real control: Windows/macOS/Linux desktop with `pip install pyautogui`.
 PyAutoGUI FAILSAFE stays ON (slam mouse to a corner to abort).
 """
-import os, platform
+import os, platform, shutil, subprocess
 from . import store
 
 ACTIONS = ("mouse_move", "mouse_click", "mouse_scroll", "type_text",
@@ -190,10 +190,7 @@ def execute(action, params):
         elif action == "app_switch":
             pg.hotkey("alt", "tab")
         elif action == "window_action":
-            # Windows: Alt+Space system menu, phir n/x/r/c. Doosre OS par best-effort.
-            pg.hotkey("alt", "space")
-            pg.press({"minimize": "n", "maximize": "x",
-                      "restore": "r", "close": "c"}[p["window"]])
+            _window_action(pg, p["window"])
     except Exception as e:
         if type(e).__name__ == "FailSafeException":
             store.audit("control_failsafe", desc)
@@ -202,6 +199,39 @@ def execute(action, params):
     store.audit("control_executed", f"{action} {desc}")
     return f"[REAL] {desc} — ho gaya."
 
+
+def _window_action(pg, window):
+    """OS-aware window action. Windows Alt+Space menu sirf Windows par;
+    macOS Cmd+M/Cmd+W; Linux wmctrl, warna saaf unsupported message."""
+    system = platform.system().lower()
+    if system.startswith("win"):
+        pg.hotkey("alt", "space")
+        pg.press({"minimize": "n", "maximize": "x",
+                  "restore": "r", "close": "c"}[window])
+    elif system == "darwin":
+        if window == "minimize":
+            pg.hotkey("command", "m")
+        elif window == "close":
+            pg.hotkey("command", "w")
+        else:
+            raise RuntimeError(
+                f"macOS par window {window} ka standard shortcut nahi hai "
+                "(sirf minimize Cmd+M aur close Cmd+W supported hain).")
+    else:  # Linux
+        wmctrl = shutil.which("wmctrl")
+        if not wmctrl:
+            raise RuntimeError(
+                "Linux par window action ke liye wmctrl chahiye "
+                "(sudo apt install wmctrl); abhi unsupported hai.")
+        cmds = {
+            "minimize": [wmctrl, "-r", ":ACTIVE:", "-b", "add,hidden"],
+            "maximize": [wmctrl, "-r", ":ACTIVE:", "-b",
+                         "add,maximized_vert,maximized_horz"],
+            "restore": [wmctrl, "-r", ":ACTIVE:", "-b",
+                        "remove,maximized_vert,maximized_horz,hidden"],
+            "close": [wmctrl, "-c", ":ACTIVE:"],
+        }
+        subprocess.run(cmds[window], timeout=5, capture_output=True)
 
 def _type_unicode_windows(text):
     """Windows SendInput KEYEVENTF_UNICODE — Urdu/Hindi characters asal type."""

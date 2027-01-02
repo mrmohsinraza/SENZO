@@ -41,7 +41,10 @@ def _gpu():
         out = subprocess.run([exe, "--query-gpu=name,memory.total",
                               "--format=csv,noheader,nounits"],
                              capture_output=True, text=True, timeout=5)
-        name, mem = out.stdout.strip().splitlines()[0].rsplit(",", 1)
+        lines = out.stdout.strip().splitlines()
+        if not lines:
+            return {"name": None, "vram_gb": None, "detected": False}
+        name, mem = lines[0].rsplit(",", 1)
         return {"name": name.strip(), "vram_gb": round(int(mem) / 1024, 1), "detected": True}
     except Exception:
         return {"name": None, "vram_gb": None, "detected": False}
@@ -56,6 +59,6 @@ def detect():
     else:
         mode, rec = "low", "Cloud provider use karo (Groq/Gemini free quota). Local bara model slow hoga. Resource optimization ON."
     return {"os": platform.system(), "os_release": platform.release(),
-            "cpu_cores": os.cpu_count(), "cpu": platform.processor() or platform.machine(),
+            "cpu_cores": os.cpu_count() or 1, "cpu": platform.processor() or platform.machine(),
             "ram_gb": ram, "gpu": gpu, "adaptive_mode": mode,
             "resource_optimization": mode != "high", "recommendation": rec}

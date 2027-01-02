@@ -189,11 +189,8 @@ def execute(tool, params):
                 raise PermissionError("Emergency stop ON hai — workflow ruk gaya. "
                                       "Ho chuka: " + "; ".join(results))
             if step["action"] == "app_launch":
-                try:
-                    results.append(desktop.launch_app(step["app"]))
-                except Exception:
-                    import time as _t; _t.sleep(0.5)  # ek retry, error recovery
-                    results.append(desktop.launch_app(step["app"]) + " (retry par)")
+                # Fail fast: blind retry asal wajah chhupa deta tha.
+                results.append(desktop.launch_app(step["app"]))
             elif step["action"] == "open_url":
                 results.append(desktop.launch_url(step["url"]))
             elif step["action"] == "remember":
