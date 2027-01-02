@@ -11,7 +11,7 @@ PROVIDERS = {
     "gemini":     {"label": "Free Quota", "base": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-flash-lite-latest", "needs_key": True},
     "openai":     {"label": "Paid", "base": "https://api.openai.com/v1", "model": "gpt-4o-mini", "needs_key": True},
     "xai":        {"label": "Paid", "base": "https://api.x.ai/v1", "model": "grok-3-mini", "needs_key": True},
-    "anthropic":  {"label": "Paid", "base": "https://api.anthropic.com/v1", "model": "claude-sonnet-4-5", "needs_key": True, "native": "anthropic"},
+    "anthropic":  {"label": "Paid", "base": "https://api.anthropic.com/v1", "model": "claude-sonnet-5-6", "needs_key": True, "native": "anthropic"},
 }
 
 def env_base(name):
@@ -105,7 +105,7 @@ def validate_provider(name, timeout=8):
     if p["needs_key"] and not key:
         return {"provider": name, "label": p["label"], "status": "needs_key", "model": env_model(name),
                 "detail": "API key nahi hai — UI ya .env mein daalo.", "base_url": base}
-    url = base + ("/models" if p.get("native") != "anthropic" else "/models")
+    url = base + "/models"
     headers = {}
     if p.get("native") == "anthropic":
         headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}

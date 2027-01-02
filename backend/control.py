@@ -87,9 +87,7 @@ def is_destructive(action, params):
         return True
     if action == "hotkey":
         keys = {str(k).lower() for k in (params.get("keys") or [])}
-        if "f4" in keys and "alt" in keys:
-            return True
-        if keys & {"w", "q"} and keys & {"ctrl", "alt"}:
+        if any(set(hotkey) <= keys for hotkey in DESTRUCTIVE_HOTKEYS):
             return True
         if "x" in keys and "ctrl" in keys:  # cut
             return True

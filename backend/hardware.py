@@ -1,7 +1,26 @@
 """Hardware detection + adaptive mode (stdlib only)."""
-import os, platform, shutil, subprocess
+import ctypes, os, platform, shutil, subprocess
+
+class _MemoryStatusEx(ctypes.Structure):
+    _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+def _windows_ram_gb():
+    try:
+        status = _MemoryStatusEx()
+        status.dwLength = ctypes.sizeof(_MemoryStatusEx)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return round(status.ullTotalPhys / 1e9, 1)
+    except Exception:
+        pass
+    return None
 
 def _ram_gb():
+    if platform.system() == "Windows":
+        return _windows_ram_gb()
     try:
         with open("/proc/meminfo") as f:
             for line in f:

@@ -1,4 +1,4 @@
-"""4-agent monitor: Architect, UI/UX, Lead Developer, QA. No agent approves own work."""
+"""Agent monitor entries. Independent agent loops are not implemented yet."""
 AGENTS = [
     {"id": "architect", "name": "Architect & Planner", "role": "Plan, risk, acceptance criteria"},
     {"id": "designer", "name": "UI/UX Designer", "role": "Interface, layout, animation"},
@@ -13,11 +13,3 @@ def set_state(agent_id, status, current=""):
 
 def monitor():
     return [{**a, **_state[a["id"]]} for a in AGENTS]
-
-def run_pipeline(title):
-    """Record the dev cycle states for a task (plan -> design -> build -> QA)."""
-    steps = []
-    for aid, label in [("architect", "Plan banaya"), ("designer", "Interface check"),
-                       ("developer", "Execute kiya"), ("qa", "Independent verify")]:
-        set_state(aid, "done", title); steps.append(f"{aid}: {label}")
-    return steps

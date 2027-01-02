@@ -72,8 +72,12 @@ def capture_screen():
             if shutil.which(cmd[0]):
                 subprocess.run(cmd, timeout=10, capture_output=True)
                 if os.path.exists(out):
-                    from PIL import Image
-                    img = Image.open(out); break
+                    try:
+                        from PIL import Image
+                        img = Image.open(out)
+                    except ImportError:
+                        img = None
+                    break
     if img is None:
         raise RuntimeError("Screenshot nahi ho saka: is machine par display/Pillow/scrot available nahi. "
                            "Windows par Pillow install ho to ImageGrab chalega.")
@@ -119,9 +123,7 @@ def launch_url(url):
         os.startfile(url)  # noqa: S606 - allowlisted URL, no shell
         store.audit("url_launched", url)
         return f"Browser mein khol diya: {url}"
-    if False:
-        cmd = []
-    elif key == "darwin":
+    if key == "darwin":
         cmd = ["open", url]
     else:
         if not shutil.which("xdg-open"):

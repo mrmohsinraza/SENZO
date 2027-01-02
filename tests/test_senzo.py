@@ -72,8 +72,10 @@ def test_phase3_screen_permission_default_off():
 def test_phase3_app_allowlist():
     from backend import desktop
     assert {a["name"] for a in desktop.list_apps()} >= {"chrome", "vscode"}
-    aid = tools.request_tool("app_launch", {"app": "evil_app"})
-    assert tools.decide(aid, approve=True)["status"] == "failed"
+    try:
+        tools.request_tool("app_launch", {"app": "evil_app"}); assert False
+    except ValueError:
+        pass
 
 def test_phase3_terminal_python_blocked():
     try:
@@ -523,3 +525,81 @@ def test_p0_destructive_hotkey_order_and_url_injection():
     from backend.commands import parse_natural_command as P
     plan = P("excel band kar do")
     assert not any(s["action"] == "app_launch" for s in plan["steps"])
+
+
+# --- Verified audit fixes ---
+def test_audit_destructive_hotkeys():
+    from backend import control
+    for keys in (["ctrl", "w"], ["w", "ctrl"], ["CTRL", "Q"], ["q", "ctrl"],
+                 ["alt", "f4"], ["f4", "alt"], ["ctrl", "shift", "w"]):
+        assert control.is_destructive("hotkey", {"keys": keys}), keys
+    assert not control.is_destructive("hotkey", {"keys": ["ctrl", "s"]})
+
+def test_audit_invalid_app_rejected_before_approval():
+    before = len(store.list_approvals(100))
+    try:
+        tools.request_tool("app_launch", {"app": "not_a_real_app"}); assert False
+    except ValueError as e:
+        assert "allowlist" in str(e)
+    assert len(store.list_approvals(100)) == before
+
+def test_audit_set_secret_concurrent_writes_keep_keys():
+    import threading
+    threads = [threading.Thread(target=store.set_secret,
+                                 args=(f"audit_provider_{i}", f"value-{i}"))
+               for i in range(20)]
+    for t in threads: t.start()
+    for t in threads: t.join()
+    saved = store._load_secrets()
+    assert all(saved.get(f"audit_provider_{i}") == f"value-{i}" for i in range(20))
+    for i in range(20):
+        store.set_secret(f"audit_provider_{i}", "")
+
+def test_audit_chat_uses_saved_provider(client, monkeypatch):
+    from backend import app as app_module
+    seen = {}
+    def fake_chat(message, preferred=None, model=None, history=None):
+        seen["preferred"] = preferred
+        return {"reply": "ok", "provider": preferred or "mock", "label": "Test",
+                "model": "test", "mock": False, "errors": []}
+    monkeypatch.setattr(app_module.providers, "chat", fake_chat)
+    client.post("/api/settings", json={"provider": "groq"})
+    r = client.post("/api/chat", json={"message": "salam"})
+    assert r.status_code == 200 and seen["preferred"] == "groq"
+    assert r.json()["agent_steps"] == []
+
+def test_audit_app_import_does_not_recover_jobs():
+    import subprocess
+    code = ("from unittest.mock import patch\n"
+            "with patch('backend.jobs.recover') as recover:\n"
+            "    import backend.app\n"
+            "    assert not recover.called\n")
+    env = dict(os.environ)
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                       text=True, env=env)
+    assert r.returncode == 0, r.stderr
+
+def test_audit_agents_do_not_fabricate_done(client):
+    from backend import agents
+    assert not hasattr(agents, "run_pipeline")
+    assert all(a["status"] != "done" for a in client.get("/api/agents").json()["agents"])
+
+def test_audit_windows_ram_logic(monkeypatch):
+    import ctypes
+    class FakeKernel32:
+        @staticmethod
+        def GlobalMemoryStatusEx(ptr):
+            status = ctypes.cast(ptr, ctypes.POINTER(hardware._MemoryStatusEx)).contents
+            assert status.dwLength == ctypes.sizeof(hardware._MemoryStatusEx)
+            status.ullTotalPhys = 16_000_000_000
+            return 1
+    class FakeWindll:
+        kernel32 = FakeKernel32()
+    monkeypatch.setattr(hardware.ctypes, "windll", FakeWindll(), raising=False)
+    assert hardware._windows_ram_gb() == 16.0
+
+def test_audit_frontend_honest_tasks_and_hindi_wake():
+    html = open("frontend/index.html", encoding="utf-8").read()
+    assert "SENZO Design 1 UI check karo" not in html
+    assert "recog.lang=VOICE[lang]||'en-US'" in html
+    assert "console.error('Command parse fail:'" in html

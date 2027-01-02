@@ -113,7 +113,12 @@ def request_tool(tool, params):
         _safe_path(params.get("path", ""))
     elif tool == "natural_workflow":
         params = _validate_workflow(params)
-    elif tool not in ("app_launch",):
+    elif tool == "app_launch":
+        from . import desktop
+        if params.get("app") not in desktop.APPS:
+            raise ValueError(f"App allowlist mein nahi: {params.get('app')}. "
+                             f"Allowed: {sorted(desktop.APPS)}")
+    else:
         raise ValueError(f"Unknown tool: {tool}")
     aid = store.create_approval(tool, params)
     scope_ok = store.has_scope(tool) or (
@@ -142,7 +147,7 @@ def request_result(tool, params):
     return {"approval_id": aid, "status": ap.get("status", "pending"),
             "result": ap.get("result") or None,
             "destructive": is_destructive_tool(tool, params),
-            "session_agreed": store.session_agreed(), "level": __import__("backend.registry",fromlist=["level"]).level(tool,params) if False else _level(tool,params)}
+            "session_agreed": store.session_agreed(), "level": _level(tool, params)}
 
 def execute(tool, params):
     if store.emergency_stopped():

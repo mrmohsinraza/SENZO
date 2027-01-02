@@ -1,18 +1,18 @@
 <p align="center"><img src="assets/banner.svg" alt="SENZO — Your computer, by voice" width="100%"></p>
 
-<p align="center"><strong>Your computer, by voice.</strong><br>Autonomous AI desktop assistant and multi-agent operating system.</p>
+<p align="center"><strong>Your computer, by voice.</strong><br>Autonomous AI desktop assistant and command center.</p>
 
 <p align="center">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white">
   <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge">
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-41%2F41_passing-06b6d4?style=for-the-badge">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-49%2F49_passing-06b6d4?style=for-the-badge">
   <img alt="Status" src="https://img.shields.io/badge/Status-Public-0f172a?style=for-the-badge">
 </p>
 
 Built by [Mr Mohsin Raza](https://mrmohsinraza.github.io/), BS Cyber Security student at the University of Central Punjab (UCP), Lahore, Pakistan. Project page: https://mrmohsinraza.github.io/projects/senzo/ · LinkedIn: https://www.linkedin.com/in/mr-mohsinraza/
 
-**SENZO** is a premium, voice-enabled, hardware-aware autonomous AI desktop assistant and multi-agent command center. It combines a futuristic Jarvis-style interface with a local Python backend, universal AI provider support, permission-gated computer control, and a complete audit trail.
+**SENZO** is a premium, voice-enabled, hardware-aware autonomous AI desktop assistant and command center. It combines a futuristic Jarvis-style interface with a local Python backend, universal AI provider support, permission-gated computer control, and a complete audit trail.
 
 > SENZO runs locally first. Your API keys, memory, tasks, and audit logs stay on your machine.
 
@@ -22,7 +22,7 @@ Built by [Mr Mohsin Raza](https://mrmohsinraza.github.io/), BS Cyber Security st
 - **Universal AI providers** — Ollama and LM Studio (Free Local), Groq, Gemini, and OpenRouter (Free Quota), OpenAI, Anthropic Claude, and xAI Grok (Paid)
 - **Automatic fallback chain** — if the primary provider fails, SENZO moves to the next configured provider
 - **Hardware-aware adaptive engine** — detects RAM, CPU, and NVIDIA GPU/VRAM, then selects a high, medium, or low resource mode
-- **Four-agent monitor** — Architect, UI/UX Designer, Lead Developer, and QA Engineer pipeline states
+- **Agent monitor** — Architect, UI/UX Designer, Lead Developer, and QA Engineer entries; independent agent loops are not implemented yet
 - **Voice interface** — speech-to-text, text-to-speech, and a wake-word button in Chrome or Edge
 - **Four languages** — English, Urdu (RTL), Hindi, and Hinglish (Roman Urdu)
 - **First-run setup wizard** — choose language, provider, and API key, test the connection, then start
@@ -248,7 +248,7 @@ SENZO/
 - Background wake-word detection needs a trained custom openWakeWord model.
 - GPU detection currently uses NVIDIA `nvidia-smi`.
 - The Tauri shell must be compiled on the target Windows machine.
-- Multi-agent entries currently show monitored pipeline states; independent model-per-agent loops are planned for a later phase.
+- Agent entries are monitor records only; independent model-per-agent loops are not implemented yet.
 
 ## Roadmap
 

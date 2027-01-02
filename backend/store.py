@@ -7,6 +7,8 @@ os.makedirs(DATA, exist_ok=True)
 DB = os.path.join(DATA, "senzo.db")
 SECRETS = os.path.join(DATA, "secrets.json")
 _lock = threading.Lock()
+_secrets_lock = threading.Lock()
+_permission_scopes = set()
 _session_agreed = False  # one-time agree: sirf is server session ke liye, restart par khatam
 
 def _db():
@@ -73,10 +75,7 @@ def emergency_stopped():
 def set_emergency_stop(on):
     if on:
         set_session_agree(False)  # emergency stop session agree bhi khatam kar deta hai
-        try:
-            _permission_scopes.clear()
-        except NameError:
-            pass
+        _permission_scopes.clear()
     set_setting("emergency_stop", "1" if on else "0")
     audit("emergency_stop", "ON" if on else "OFF (resumed)")
 
@@ -98,12 +97,15 @@ def _load_secrets():
         return {}
 
 def set_secret(provider, key):
-    s = _load_secrets()
-    if key: s[provider] = key
-    else: s.pop(provider, None)
-    with open(SECRETS, "w") as f: json.dump(s, f)
-    try: os.chmod(SECRETS, 0o600)
-    except Exception: pass
+    with _secrets_lock:
+        s = _load_secrets()
+        if key: s[provider] = key
+        else: s.pop(provider, None)
+        tmp = SECRETS + ".tmp"
+        with open(tmp, "w") as f: json.dump(s, f)
+        try: os.chmod(tmp, 0o600)
+        except Exception: pass
+        os.replace(tmp, SECRETS)
     audit("provider_key_updated", provider)
 
 def get_secret(provider):
@@ -204,7 +206,6 @@ def update_memory(mid, text):
         return cur.rowcount > 0
 
 # --- session permission scopes (remembered Yes, destructive still confirms) ---
-_permission_scopes = set()
 def grant_scope(scope):
     _permission_scopes.add(scope); audit("permission_scope_granted", scope)
     return sorted(_permission_scopes)

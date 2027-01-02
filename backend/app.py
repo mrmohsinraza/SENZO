@@ -1,12 +1,12 @@
 """SENZO Phase 2 MVP — FastAPI backend, local only (127.0.0.1)."""
-import os
+import os, sys
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import AliasChoices, BaseModel, Field
 from . import agents, commands, control, desktop, github_api, hardware, jobs, providers, registry, store, tools
 import time as _time
 _START=_time.time()
-jobs.recover()
 
 # tiny .env loader (no extra dependency)
 _env = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
@@ -16,7 +16,12 @@ if os.path.exists(_env):
         if line and not line.startswith("#") and "=" in line:
             k, v = line.split("=", 1); os.environ.setdefault(k.strip(), v.strip())
 
-app = FastAPI(title="SENZO AI", version="0.5.0")
+@asynccontextmanager
+async def lifespan(_app):
+    jobs.recover()
+    yield
+
+app = FastAPI(title="SENZO AI", version="0.5.0", lifespan=lifespan)
 @app.middleware("http")
 async def _sec_headers(req, call_next):
     # CSRF / DNS-rebinding guard: mutating requests sirf apni local page se.
@@ -78,21 +83,22 @@ def set_key(body: KeyIn):
     store.set_secret(body.provider, body.key.strip())
     return {"ok": True, "provider": body.provider, "configured": bool(body.key.strip())}
 
+def _preferred_provider(provider):
+    return provider or store.get_setting("provider", "") or None
+
 @app.post("/api/chat")
 def chat(body: ChatIn):
     if not body.message.strip():
         raise HTTPException(400, "Message khaali hai.")
     if store.emergency_stopped():
         raise HTTPException(423, "Emergency stop ON hai.")
-    agents.set_state("architect", "working", body.message)
     hist=[{"role":h.get("role"),"content":str(h.get("content",""))[:2000]} for h in body.history[-10:]
           if isinstance(h,dict) and h.get("role") in ("user","assistant") and h.get("content")]
-    result = providers.chat(body.message, body.provider, body.model, hist)
+    result = providers.chat(body.message, _preferred_provider(body.provider), body.model, hist)
     store.add_conversation("user", body.message)
     store.add_conversation("assistant", result["reply"])
-    steps = agents.run_pipeline(body.message)
     store.add_task("chat", body.message, "done" if not result["mock"] else "mock", result["reply"])
-    return {**result, "agent_steps": steps}
+    return {**result, "agent_steps": []}
 
 @app.get("/api/agents")
 def agent_monitor():
@@ -338,7 +344,9 @@ def voice_wake(body: VoiceIn):
 def perf():
     rss=None
     try:
-        import resource; rss=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1)
+        import resource
+        maxrss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        rss = round(maxrss / (1024 * 1024) if sys.platform == "darwin" else maxrss / 1024, 1)
     except Exception: pass
     return {"uptime_s":round(_time.time()-_START,1),"rss_mb":rss,"note":"Idle orb animation CSS GPU transform/opacity, reduced-motion supported"}
 
@@ -419,7 +427,7 @@ def agent_execute(body: ChatIn):
         return {"kind": "needs_text", "reply": plan["summary"], "mock": False}
     hist = [{"role": h["role"], "content": h["content"]}
             for h in store.list_conversation(20)[:-1]]
-    result = providers.chat(msg, body.provider, body.model, hist)
+    result = providers.chat(msg, _preferred_provider(body.provider), body.model, hist)
     store.add_conversation("assistant", result["reply"])
     store.add_task("chat", msg, "done" if not result["mock"] else "mock",
                    result["reply"])
@@ -521,7 +529,7 @@ def chat_stream_ep(body: ChatIn):
             for h in store.list_conversation(20)[:-1]]
     def gen():
         full = ""
-        for chunk in providers.chat_stream(body.message, body.provider,
+        for chunk in providers.chat_stream(body.message, _preferred_provider(body.provider),
                                            body.model, hist):
             if chunk.get("delta"):
                 full += chunk["delta"]

@@ -528,11 +528,7 @@ const PICON={openai:['◍','#e2e8f0'],anthropic:['A','#fdba74'],gemini:['✦','#
 const PNAME={openai:'OpenAI',anthropic:'Anthropic',gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',ollama:'Ollama',lmstudio:'LM Studio',xai:'xAI Grok'};
 const AGENTS_UI=[['🏛','Architect','Planner'],['🎨','UI/UX','Designer'],['💻','Lead Developer','Coder'],['🛡','QA Engineer','Reviewer']];
 /* local checklist tasks */
-function localTasks(){try{return JSON.parse(localStorage.getItem('senzo_tasks')||'null')||[
- {t:'SENZO Design 1 UI check karo',p:'High',time:'09:30',done:true},
- {t:'Gemini key se asal chat test',p:'Medium',time:'11:00',done:false},
- {t:'Voice se Excel khol kar test karo',p:'High',time:'14:00',done:false},
- {t:'GitHub par SENZO public hai',p:'Medium',time:'16:30',done:true}]}catch(e){return[]}}
+function localTasks(){try{const a=JSON.parse(localStorage.getItem('senzo_tasks')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
 function saveTasks(a){localStorage.setItem('senzo_tasks',JSON.stringify(a))}
 function renderTasks(){const a=localTasks();
  $('tasklist').innerHTML=a.map((x,i)=>`<div class="task ${x.done?'done':''}">
@@ -623,7 +619,7 @@ async function _sendInner(m){$('msg').value='';addMsg(m,'me');
      (cmd.mode==='dry-run'?'\nNote: abhi DRY-RUN hai, asal type ke liye pyautogui install karo.':''),'senzo');
     $('status').textContent='Approval chahiye — Approve dabao.';
     refresh();setTimeout(()=>openPanel('approvals'),350);return}
-  }}catch(e){/* parse fail ho to normal chat */}
+  }}catch(e){console.error('Command parse fail:',e);toast('Command check nahi ho saka, normal chat bhej raha hun.')}
  $('status').textContent=T().thinking;speaking=true;setOrb('thinking');
  try{const r=await post('/api/chat',{message:m,provider:$('provsel').value||null,history:chatHistory.slice(-10)});chatHistory.push({role:'user',content:m},{role:'assistant',content:r.reply||''});
   $('status').textContent=r.mock?T().mock:'Provider: '+r.provider+' ('+r.label+') · '+r.model;
@@ -784,7 +780,7 @@ function wakeToggle(){const SR=window.SpeechRecognition||window.webkitSpeechReco
  $('wavebtn').style.color=wakeOn?'var(--cyan)':'';
  if(!wakeOn){try{recog&&recog.stop()}catch(e){}return}
  const startWake=()=>{if(!wakeOn||micActive)return;
-  recog=new SR();recog.lang=VOICE[lang]==='ur-PK'?'ur-PK':'en-US';recog.continuous=true;recog.interimResults=false;
+  recog=new SR();recog.lang=VOICE[lang]||'en-US';recog.continuous=true;recog.interimResults=false;
   recog.onresult=e=>{const t=e.results[e.results.length-1][0].transcript;
    const low=t.toLowerCase();const hit=['senzo','senso','sainzo','سینزو','सेन्ज़ो'].find(w=>low.includes(w));
    if(!hit)return;_wakeBackoff=1000;
